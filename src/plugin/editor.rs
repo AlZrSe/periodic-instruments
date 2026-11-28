@@ -3,7 +3,8 @@
 //! Provides the VST3 editor view using nice-plug's iced integration.
 
 use nice_plug::prelude::*;
-use nice_plug::IcedEditor;
+use nice_plug::iced::IcedEditor;
+use iced::Settings;
 use crate::ui::{EditorState, EditorMessage, PluginEditor, DEFAULT_WIDTH, DEFAULT_HEIGHT, MIN_WIDTH, MIN_HEIGHT};
 
 /// Plugin editor wrapper for nice-plug
@@ -13,7 +14,7 @@ pub struct PeriodicInstrumentsEditor {
 
 impl PeriodicInstrumentsEditor {
     pub fn new() -> Self {
-        let settings = iced::Settings {
+        let settings = Settings {
             window: iced::window::Settings {
                 size: (DEFAULT_WIDTH, DEFAULT_HEIGHT),
                 min_size: Some((MIN_WIDTH, MIN_HEIGHT)),
@@ -25,7 +26,7 @@ impl PeriodicInstrumentsEditor {
                 always_on_top: false,
                 icon: None,
             },
-            ..Default::default()
+            ..Settings::default()
         };
         
         let editor = IcedEditor::<EditorState, EditorMessage>::with_settings(settings);
