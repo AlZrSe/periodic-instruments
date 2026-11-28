@@ -1,22 +1,21 @@
 //! VST3 plugin entry point and implementation
 //!
 //! This module contains the complete VST3 plugin implementation including:
-//! - Plugin factory and FUID registration
+//! - Plugin trait implementation
 //! - Parameter definitions (5 parameters)
-//! - Audio processor (allocation-free)
+//! - Audio processing (allocation-free)
 //! - GUI editor registration via nice-plug/iced
 
-pub mod factory;
 pub mod parameters;
 pub mod processor;
 pub mod editor;
 
 use nice_plug::prelude::*;
+use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
 
 // Re-export main types
-pub use factory::PeriodicInstrumentsFactory;
-pub use parameters::{ParameterId, PARAMETER_COUNT, ParameterInfo};
+pub use parameters::{ParameterId, PARAMETER_COUNT, ParameterValues};
 pub use processor::PeriodicInstrumentsProcessor;
 pub use editor::PeriodicInstrumentsEditor;
 
@@ -26,9 +25,6 @@ pub const PLUGIN_VENDOR: &str = "AlZrSe";
 pub const PLUGIN_VERSION: &str = "0.1.0";
 pub const PLUGIN_CATEGORY: &str = "Instrument|Synth";
 pub const PLUGIN_UNIQUE_ID: &str = "com.alzrse.periodicinstruments";
-
-/// Unique FUID for the plugin class (generated once, must never change)
-/// Generated from: uid::from("Periodic Instruments by AlZrSe")
 pub const PLUGIN_CLASS_ID: [u8; 16] = [
     0x70, 0x65, 0x72, 0x69,  // "peri"
     0x6F, 0x64, 0x69, 0x63,  // "odic"
@@ -37,25 +33,61 @@ pub const PLUGIN_CLASS_ID: [u8; 16] = [
     0x6E, 0x74, 0x73, 0x00,  // "nts\0"
 ];
 
-/// Plugin entry point — called by VST3 host
-#[no_mangle]
-pub extern "C" fn GetPluginFactory() -> *mut dyn PluginFactory {
-    let factory = Box::new(PeriodicInstrumentsFactory::new());
-    Box::into_raw(factory) as *mut dyn PluginFactory
+/// Plugin struct
+#[derive(Default)]
+pub struct PeriodicInstrumentsPlugin {
+    params: Arc<crate::plugin::parameters::PeriodicInstrumentsParams>,
 }
 
-/// Plugin descriptor for nice-plug
-pub struct PeriodicInstrumentsPlugin;
+impl PeriodicInstrumentsPlugin {
+    pub fn new() -> Self {
+        Self {
+            params: Arc::new(crate::plugin::parameters::PeriodicInstrumentsParams::default()),
+        }
+    }
+}
 
 impl Plugin for PeriodicInstrumentsPlugin {
     const NAME: &'static str = PLUGIN_NAME;
     const VENDOR: &'static str = PLUGIN_VENDOR;
+    const URL: &'static str = "";
+    const EMAIL: &'static str = "";
     const VERSION: &'static str = PLUGIN_VERSION;
-    const CATEGORY: &'static str = PLUGIN_CATEGORY;
-    const UNIQUE_ID: &'static str = PLUGIN_UNIQUE_ID;
-    const CLASS_ID: [u8; 16] = PLUGIN_CLASS_ID;
-    
-    type Factory = PeriodicInstrumentsFactory;
-    type Processor = PeriodicInstrumentsProcessor;
-    type Editor = PeriodicInstrumentsEditor;
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
+        AudioIOLayout {
+            main_input_channels: None,
+            main_output_channels: std::num::NonZeroU32::new(2),
+            aux_input_ports: &[],
+            aux_output_ports: &[],
+            ..AudioIOLayout::const_default()
+        },
+    ];
+    const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
+    const MIDI_OUTPUT: MidiConfig = MidiConfig::None;
+    type Editor = ();
+    type SysExMessage = ();
+    type BackgroundTask = ();
+
+    fn params(&self) -> Arc<dyn Params> {
+        self.params.clone() as Arc<dyn Params>
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut Buffer,
+        _aux: &mut AuxiliaryBuffers,
+        _context: &mut impl ProcessContext<Self>,
+    ) {
+        // Output silence
+        for channel in buffer.channels_mut() {
+            for sample in channel.iter_mut() {
+                *sample = 0.0;
+            }
+        }
+    }
+}
+
+impl Vst3Plugin for PeriodicInstrumentsPlugin {
+    const VST3_CLASS_ID: [u8; 16] = PLUGIN_CLASS_ID;
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
 }
