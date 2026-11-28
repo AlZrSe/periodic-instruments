@@ -13,7 +13,7 @@ pub struct PeriodicInstrumentsEditor {
 
 impl PeriodicInstrumentsEditor {
     pub fn new() -> Self {
-        let settings = Settings {
+        let settings = iced::Settings {
             window: iced::window::Settings {
                 size: (DEFAULT_WIDTH, DEFAULT_HEIGHT),
                 min_size: Some((MIN_WIDTH, MIN_HEIGHT)),
@@ -25,7 +25,7 @@ impl PeriodicInstrumentsEditor {
                 always_on_top: false,
                 icon: None,
             },
-            ..Settings::default()
+            ..Default::default()
         };
         
         let editor = IcedEditor::<EditorState, EditorMessage>::with_settings(settings);
@@ -45,15 +45,15 @@ impl PluginEditor for PeriodicInstrumentsEditor {
         self.editor.is_open()
     }
     
-    fn open(&mut self, parent: *mut std::ffi::c_void) -> Result<(), PluginError> {
+    fn open(&mut self, parent: *mut std::ffi::c_void) -> Result<(), Box<dyn std::error::Error>> {
         self.editor.open(parent)
     }
     
-    fn close(&mut self) -> Result<(), PluginError> {
+    fn close(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         self.editor.close()
     }
     
-    fn set_bounds(&mut self, bounds: EditorBounds) -> Result<(), PluginError> {
+    fn set_bounds(&mut self, bounds: EditorBounds) -> Result<(), Box<dyn std::error::Error>> {
         self.editor.set_bounds(bounds)
     }
     
