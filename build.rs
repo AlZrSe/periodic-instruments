@@ -160,14 +160,14 @@ fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
 fn create_linux_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     use std::fs;
 
-    let so_name = format!("lib{}.so", plugin_name.replace(' ', ""));
+    let so_name = "libPeriodicInstruments.so".to_string();
     let so_path = out_dir.join(&so_name);
-
+    
     if !so_path.exists() {
-        // Try alternative naming
-        let alt_so = out_dir.join("libperiodic_instruments.so");
-        if alt_so.exists() {
-            fs::copy(&alt_so, &so_path).ok();
+        // Try the cargo output name
+        let cargo_so = out_dir.join("libperiodic_instruments.so");
+        if cargo_so.exists() {
+            fs::copy(&cargo_so, &so_path).ok();
         } else {
             eprintln!("Warning: Shared library not found at {:?}", so_path);
             return;
