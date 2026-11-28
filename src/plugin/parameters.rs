@@ -185,9 +185,14 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfoCompat> {
 /// Compatibility struct for tests
 #[derive(Debug, Clone)]
 pub struct ParameterInfoCompat {
+    /// Parameter name
     pub name: String,
+    /// Minimum value
     pub min_value: f32,
+    /// Maximum value
     pub max_value: f32,
+    /// Default value
     pub default_value: f32,
+    /// Step count for discrete parameters
     pub step_count: Option<i32>,
 }
