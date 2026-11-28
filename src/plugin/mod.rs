@@ -17,7 +17,6 @@ use std::sync::Arc;
 // Re-export main types
 pub use parameters::{ParameterId, PARAMETER_COUNT, ParameterValues};
 pub use processor::PeriodicInstrumentsProcessor;
-pub use editor::PeriodicInstrumentsEditor;
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -30,7 +29,6 @@ pub const PLUGIN_CLASS_ID: [u8; 16] = [
     0x6F, 0x64, 0x69, 0x63,  // "odic"
     0x49, 0x6E, 0x73, 0x74,  // "Inst"
     0x72, 0x75, 0x6D, 0x65,  // "rume"
-    0x6E, 0x74, 0x73, 0x00,  // "nts\0"
 ];
 
 /// Plugin struct
@@ -77,13 +75,15 @@ impl Plugin for PeriodicInstrumentsPlugin {
         buffer: &mut Buffer,
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
-    ) {
+    ) -> ProcessStatus {
         // Output silence
-        for channel in buffer.channels_mut() {
-            for sample in channel.iter_mut() {
+        let num_samples = buffer.samples();
+        for channel in buffer.as_slice() {
+            for sample in channel.iter_mut().take(num_samples) {
                 *sample = 0.0;
             }
         }
+        ProcessStatus::Normal
     }
 }
 

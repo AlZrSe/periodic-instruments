@@ -63,7 +63,7 @@ pub struct PeriodicInstrumentsParams {
 impl Default for PeriodicInstrumentsParams {
     fn default() -> Self {
         Self {
-            element_selector: IntParam::new("Element Selector", 1, IntRange::Linear(1, 94)),
+            element_selector: IntParam::new("Element Selector", 1, IntRange::Linear { min: 1, max: 94 }),
             mass: FloatParam::new("Mass", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 }),
             reactivity: FloatParam::new("Reactivity", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 }),
             state: FloatParam::new("State", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 }),

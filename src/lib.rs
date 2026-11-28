@@ -22,7 +22,6 @@ pub mod plugin;
 pub use plugin::{
     PeriodicInstrumentsPlugin,
     PeriodicInstrumentsProcessor,
-    PeriodicInstrumentsEditor,
     PLUGIN_NAME,
     PLUGIN_VENDOR,
     PLUGIN_VERSION,
