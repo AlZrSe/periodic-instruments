@@ -78,11 +78,9 @@ fn find_vst3_sdk() -> Option<PathBuf> {
         vec![]
     };
 
-    for path in default_paths {
-        if path.exists() {
-            return Some(path);
-        }
-    }
+    default_paths
+        .into_iter()
+        .find(|path| path.exists())
 
     None
 }
