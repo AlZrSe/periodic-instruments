@@ -8,7 +8,6 @@
 //! 4: Radiance (0.0-1.0, default 0.5)
 
 use nice_plug::prelude::*;
-use nice_plug::ParamFlags;
 use atomic_float::AtomicF32;
 use std::sync::atomic::AtomicU8;
 use std::sync::Arc;
@@ -60,7 +59,7 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfo> {
             max_value: 94.0,
             default_value: 1.0,
             step_count: Some(94), // Discrete integer steps
-            flags: ParamFlags::AUTOMATABLE | ParamFlags::CAN_RAMP,
+            flags: ParameterFlags::AUTOMATABLE | ParameterFlags::CAN_RAMP,
             unit: "".to_string(),
         }),
         Some(ParameterId::Mass) => Some(ParameterInfo {
@@ -72,7 +71,7 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfo> {
             max_value: 1.0,
             default_value: 0.5,
             step_count: None, // Continuous
-            flags: ParamFlags::AUTOMATABLE | ParamFlags::CAN_RAMP,
+            flags: ParameterFlags::AUTOMATABLE | ParameterFlags::CAN_RAMP,
             unit: "".to_string(),
         }),
         Some(ParameterId::Reactivity) => Some(ParameterInfo {
@@ -84,7 +83,7 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfo> {
             max_value: 1.0,
             default_value: 0.5,
             step_count: None,
-            flags: ParamFlags::AUTOMATABLE | ParamFlags::CAN_RAMP,
+            flags: ParameterFlags::AUTOMATABLE | ParameterFlags::CAN_RAMP,
             unit: "".to_string(),
         }),
         Some(ParameterId::State) => Some(ParameterInfo {
@@ -96,7 +95,7 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfo> {
             max_value: 1.0,
             default_value: 0.5,
             step_count: None,
-            flags: ParamFlags::AUTOMATABLE | ParamFlags::CAN_RAMP,
+            flags: ParameterFlags::AUTOMATABLE | ParameterFlags::CAN_RAMP,
             unit: "".to_string(),
         }),
         Some(ParameterId::Radiance) => Some(ParameterInfo {
@@ -108,7 +107,7 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfo> {
             max_value: 1.0,
             default_value: 0.5,
             step_count: None,
-            flags: ParamFlags::AUTOMATABLE | ParamFlags::CAN_RAMP,
+            flags: ParameterFlags::AUTOMATABLE | ParameterFlags::CAN_RAMP,
             unit: "".to_string(),
         }),
         None => None,

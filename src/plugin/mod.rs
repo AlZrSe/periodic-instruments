@@ -12,17 +12,15 @@ pub mod processor;
 pub mod editor;
 
 use nice_plug::prelude::*;
-use nice_plug::AudioIOLayout;
-use std::sync::Arc;
 
 // Re-export main types
 pub use factory::PeriodicInstrumentsFactory;
-pub use parameters::{ParameterId, PARAMETER_COUNT};
+pub use parameters::{ParameterId, PARAMETER_COUNT, ParameterInfo};
 pub use processor::PeriodicInstrumentsProcessor;
 pub use editor::PeriodicInstrumentsEditor;
 
 // Re-export nice-plug types
-pub use nice_plug::{ParameterInfo, ParamFlags, EditorBounds, PluginInfo, AudioIOLayout};
+pub use nice_plug::{ParameterInfo, ParameterFlags, EditorBounds, PluginError, PluginInfo};
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -49,33 +47,17 @@ pub extern "C" fn GetPluginFactory() -> *mut dyn PluginFactory {
 }
 
 /// Plugin descriptor for nice-plug
-#[derive(Default)]
 pub struct PeriodicInstrumentsPlugin;
 
 impl Plugin for PeriodicInstrumentsPlugin {
     const NAME: &'static str = PLUGIN_NAME;
     const VENDOR: &'static str = PLUGIN_VENDOR;
     const VERSION: &'static str = PLUGIN_VERSION;
-    const URL: &'static str = "https://github.com/AlZrSe/periodic-instruments";
-    const EMAIL: &'static str = "alzrse@example.com";
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[];
-    type SysExMessage = ();
-    type BackgroundTask = ();
+    const CATEGORY: &'static str = PLUGIN_CATEGORY;
+    const UNIQUE_ID: &'static str = PLUGIN_UNIQUE_ID;
+    const CLASS_ID: [u8; 16] = PLUGIN_CLASS_ID;
+    
+    type Factory = PeriodicInstrumentsFactory;
     type Processor = PeriodicInstrumentsProcessor;
     type Editor = PeriodicInstrumentsEditor;
-
-    fn params(&self) -> Arc<dyn nice_plug::Params + 'static> {
-        // Return a dummy params for now - in a real implementation this would return
-        // a proper parameter management object
-        unimplemented!()
-    }
-
-    fn process(
-        &mut self,
-        _buffer: &mut nice_plug::prelude::Buffer<'_>,
-        _aux: &mut nice_plug::prelude::AuxiliaryBuffers<'_>,
-        _context: &mut impl nice_plug::prelude::ProcessContext<Self>,
-    ) -> nice_plug::prelude::ProcessStatus {
-        unimplemented!()
-    }
 }

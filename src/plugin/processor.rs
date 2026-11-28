@@ -10,26 +10,6 @@ use nice_plug::prelude::*;
 use crate::plugin::parameters::{ParameterValues, ParameterId, PARAMETER_COUNT};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::fmt;
-use std::error::Error;
-
-/// Simple error type for the plugin processor
-#[derive(Debug)]
-pub enum ProcessorError {
-    BufferTooSmall,
-    Other(String),
-}
-
-impl fmt::Display for ProcessorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ProcessorError::BufferTooSmall => write!(f, "Buffer too small"),
-            ProcessorError::Other(msg) => write!(f, "{}", msg),
-        }
-    }
-}
-
-impl Error for ProcessorError {}
 
 /// Maximum supported block size
 pub const MAX_BLOCK_SIZE: usize = 4096;
@@ -135,25 +115,25 @@ impl PeriodicInstrumentsProcessor {
 }
 
 impl PluginProcessor for PeriodicInstrumentsProcessor {
-    fn initialize(&mut self, _context: &mut InitializeContext) -> Result<(), ProcessorError> {
+    fn initialize(&mut self, _context: &mut InitializeContext) -> Result<(), PluginError> {
         self.active.store(true, Ordering::Relaxed);
         tracing::info!("Processor initialized at {} Hz, max block {}", self.sample_rate, self.max_block_size);
         Ok(())
     }
     
-    fn setup_processing(&mut self, setup: &ProcessingSetup) -> Result<(), ProcessorError> {
+    fn setup_processing(&mut self, setup: &ProcessingSetup) -> Result<(), PluginError> {
         self.sample_rate = setup.sample_rate;
         self.max_block_size = setup.max_samples_per_block;
         
         if self.max_block_size as usize > MAX_BLOCK_SIZE {
-            return Err(ProcessorError::BufferTooSmall);
+            return Err(PluginError::BufferTooSmall);
         }
         
         tracing::info!("Processing setup: {} Hz, max block {}", self.sample_rate, self.max_block_size);
         Ok(())
     }
     
-    fn set_active(&mut self, active: bool) -> Result<(), ProcessorError> {
+    fn set_active(&mut self, active: bool) -> Result<(), PluginError> {
         self.active.store(active, Ordering::Relaxed);
         if active {
             tracing::info!("Processor activated");
@@ -163,7 +143,7 @@ impl PluginProcessor for PeriodicInstrumentsProcessor {
         Ok(())
     }
     
-    fn process(&mut self, context: &mut ProcessContext) -> Result<(), ProcessorError> {
+    fn process(&mut self, context: &mut ProcessContext) -> Result<(), PluginError> {
         // Check if processing is active
         if !self.active.load(Ordering::Relaxed) {
             return Ok(());
