@@ -3,7 +3,7 @@
 //! Provides the VST3 editor view using nice-plug's iced integration.
 
 use nice_plug::prelude::*;
-use nice_plug::IcedEditor;
+use nice_plug::iced::IcedEditor;
 use crate::ui::{EditorState, EditorMessage, PluginEditor, DEFAULT_WIDTH, DEFAULT_HEIGHT, MIN_WIDTH, MIN_HEIGHT};
 
 /// Plugin editor wrapper for nice-plug
@@ -13,7 +13,7 @@ pub struct PeriodicInstrumentsEditor {
 
 impl PeriodicInstrumentsEditor {
     pub fn new() -> Self {
-        let settings = iced::Settings {
+        let settings = Settings {
             window: iced::window::Settings {
                 size: (DEFAULT_WIDTH, DEFAULT_HEIGHT),
                 min_size: Some((MIN_WIDTH, MIN_HEIGHT)),
@@ -25,7 +25,7 @@ impl PeriodicInstrumentsEditor {
                 always_on_top: false,
                 icon: None,
             },
-            ..Default::default()
+            ..Settings::default()
         };
         
         let editor = IcedEditor::<EditorState, EditorMessage>::with_settings(settings);
@@ -45,15 +45,15 @@ impl PluginEditor for PeriodicInstrumentsEditor {
         self.editor.is_open()
     }
     
-    fn open(&mut self, parent: *mut std::ffi::c_void) -> Result<(), Box<dyn std::error::Error>> {
+    fn open(&mut self, parent: *mut std::ffi::c_void) -> Result<(), PluginError> {
         self.editor.open(parent)
     }
     
-    fn close(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+    fn close(&mut self) -> Result<(), PluginError> {
         self.editor.close()
     }
     
-    fn set_bounds(&mut self, bounds: EditorBounds) -> Result<(), Box<dyn std::error::Error>> {
+    fn set_bounds(&mut self, bounds: EditorBounds) -> Result<(), PluginError> {
         self.editor.set_bounds(bounds)
     }
     

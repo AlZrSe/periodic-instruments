@@ -12,15 +12,13 @@ pub mod processor;
 pub mod editor;
 
 use nice_plug::prelude::*;
+use std::sync::Arc;
 
 // Re-export main types
 pub use factory::PeriodicInstrumentsFactory;
 pub use parameters::{ParameterId, PARAMETER_COUNT, ParameterInfo};
 pub use processor::PeriodicInstrumentsProcessor;
 pub use editor::PeriodicInstrumentsEditor;
-
-// Re-export nice-plug types
-pub use nice_plug::{ParameterInfo, ParameterFlags, EditorBounds, PluginError, PluginInfo};
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
