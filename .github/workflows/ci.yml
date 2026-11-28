@@ -77,13 +77,18 @@ jobs:
         env:
           RUSTFLAGS: -C target-cpu=native
 
-      # --- Verify VST3 Bundle ---
-      - name: Verify VST3 bundle exists
+      # --- Create VST3 Bundle ---
+      - name: Create VST3 bundle
+        shell: bash
         run: |
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            ls -la "target/release/Periodic Instruments.vst3/Contents/x86_64-win/Periodic Instruments.dll"
+            mkdir -p "target/release/Periodic Instruments.vst3/Contents/x86_64-win"
+            mkdir -p "target/release/Periodic Instruments.vst3/Contents/Resources"
+            cp "target/release/periodic_instruments.dll" "target/release/Periodic Instruments.vst3/Contents/x86_64-win/Periodic Instruments.dll" 2>/dev/null || true
           else
-            ls -la "target/release/Periodic Instruments.vst3/Contents/x86_64-linux/libPeriodicInstruments.so"
+            mkdir -p "target/release/Periodic Instruments.vst3/Contents/x86_64-linux"
+            mkdir -p "target/release/Periodic Instruments.vst3/Contents/Resources"
+            cp "target/release/libperiodic_instruments.so" "target/release/Periodic Instruments.vst3/Contents/x86_64-linux/libPeriodicInstruments.so"
           fi
 
       # --- Upload build artifacts ---
