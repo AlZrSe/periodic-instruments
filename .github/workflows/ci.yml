@@ -74,8 +74,6 @@ jobs:
       # --- Build Release (with crash-injection feature for process isolation tests) ---
       - name: Build release with crash-injection
         run: cargo build --release --features crash-injection
-        env:
-          RUSTFLAGS: -C target-cpu=native
 
       # --- Create VST3 Bundle ---
       - name: Create VST3 bundle
