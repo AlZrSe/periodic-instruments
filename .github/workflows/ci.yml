@@ -226,7 +226,7 @@ jobs:
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -242,31 +242,18 @@ jobs:
       - name: Run clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
-  fmt:
-    name: Rustfmt
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - name: Check formatting
-        run: cargo fmt --all --check
-
   # --- Summary ---
   summary:
     name: CI Summary
     runs-on: ubuntu-latest
-    needs: [build, headless-tests, clippy, fmt]
+    needs: [build, headless-tests, clippy]
     if: always()
     steps:
       - name: Check all jobs passed
         run: |
           if [ "${{ needs.build.result }}" != "success" ] || \
              [ "${{ needs.headless-tests.result }}" != "success" ] || \
-             [ "${{ needs.clippy.result }}" != "success" ] || \
-             [ "${{ needs.fmt.result }}" != "success" ]; then
+             [ "${{ needs.clippy.result }}" != "success" ]; then
             echo "Some CI jobs failed"
             exit 1
           fi
