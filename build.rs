@@ -78,11 +78,7 @@ fn find_vst3_sdk() -> Option<PathBuf> {
         vec![]
     };
 
-    default_paths
-        .into_iter()
-        .find(|path| path.exists())
-
-    None
+    default_paths.into_iter().find(|path| path.exists())
 }
 
 /// Create VST3 bundle after compilation
