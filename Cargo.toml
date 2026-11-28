@@ -40,8 +40,7 @@ serde_json = "1.0"
 # File system utilities
 dirs = "5.0"
 
-[build-dependencies]
-vst3-sys = { version = "0.3", features = ["plugin"] }
+
 
 [profile.release]
 lto = true
