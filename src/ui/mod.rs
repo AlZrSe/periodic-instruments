@@ -1,10 +1,9 @@
 //! Plugin UI module — periodic-table view, preset browser, macro knobs
 //!
-//! This module contains the iced-based GUI implementation via nice-plug.
-//! Currently provides a minimal editor registration.
+//! This module contains the UI state types for future iced-based GUI implementation.
+//! Currently provides minimal types for the editor.
 
-use iced::{Element, Length, Sandbox, Settings, Theme};
-use nice_plug::iced::IcedEditor;
+use iced::{Element, Length, Sandbox, Theme};
 
 /// Main editor state for the plugin UI
 #[derive(Default)]
@@ -34,9 +33,9 @@ impl Sandbox for EditorState {
         // Handle UI messages
     }
 
-    fn view(&self) -> Element<EditorMessage> {
+    fn view(&self) -> Element<'_, EditorMessage> {
         use iced::widget::{container, text, Column};
-        
+
         container(
             Column::new()
                 .push(text("Periodic Instruments").size(32))
@@ -55,9 +54,6 @@ impl Sandbox for EditorState {
         Theme::Dark
     }
 }
-
-/// Editor type alias for nice-plug integration
-pub type PluginEditor = IcedEditor<EditorState, EditorMessage>;
 
 /// Default editor dimensions
 pub const DEFAULT_WIDTH: u32 = 1200;

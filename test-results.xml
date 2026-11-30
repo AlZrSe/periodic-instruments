@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="PeriodicInstrumentsHeadlessTests" tests="1" failures="1" time="0.000" timestamp="2026-11-30T07:49:44">
+  <testcase name="setup" classname="headless" time="0.000">
+    <failure message="Failed to load plugin: Failed to load plugin: \\?\E:\AlZr\git\periodic-instruments\target\release\Periodic Instruments.vst3 has no binary this x86_64 process can load (Contents folders searched: x86_64-win)">Failed to load plugin: Failed to load plugin: \\?\E:\AlZr\git\periodic-instruments\target\release\Periodic Instruments.vst3 has no binary this x86_64 process can load (Contents folders searched: x86_64-win)</failure>
+  </testcase>
+</testsuite>
