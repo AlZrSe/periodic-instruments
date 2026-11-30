@@ -8,7 +8,10 @@
 //! 4: State (0.0–1.0, default 0.5)
 //! 5: Radiance (0.0–1.0, default 0.5)
 
+<<<<<<< HEAD
 use atomic_float::AtomicF32;
+=======
+>>>>>>> master
 use nice_plug::prelude::*;
 use std::sync::Arc;
 
@@ -45,6 +48,7 @@ impl ParameterId {
     }
 }
 
+<<<<<<< HEAD
 /// Element enum for EnumParam — maps to atomic numbers 1–94
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Enum)]
 #[repr(u8)]
@@ -312,17 +316,66 @@ pub struct ParameterValues {
     pub reactivity: AtomicF32,
     pub state: AtomicF32,
     pub radiance: AtomicF32,
+=======
+/// Plugin parameters struct
+#[derive(Params)]
+pub struct PeriodicInstrumentsParams {
+    #[id = "element"]
+    pub element_selector: IntParam,
+
+    #[id = "mass"]
+    pub mass: FloatParam,
+
+    #[id = "reactivity"]
+    pub reactivity: FloatParam,
+
+    #[id = "state"]
+    pub state: FloatParam,
+
+    #[id = "radiance"]
+    pub radiance: FloatParam,
+}
+
+impl Default for PeriodicInstrumentsParams {
+    fn default() -> Self {
+        Self {
+            element_selector: IntParam::new("Element Selector", 1, IntRange::Linear { min: 1, max: 94 }),
+            mass: FloatParam::new("Mass", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 }),
+            reactivity: FloatParam::new("Reactivity", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 }),
+            state: FloatParam::new("State", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 }),
+            radiance: FloatParam::new("Radiance", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 }),
+        }
+    }
+}
+
+/// Thread-safe parameter storage (kept for compatibility)
+#[derive(Debug)]
+pub struct ParameterValues {
+    pub element_selector: std::sync::atomic::AtomicU8,
+    pub mass: atomic_float::AtomicF32,
+    pub reactivity: atomic_float::AtomicF32,
+    pub state: atomic_float::AtomicF32,
+    pub radiance: atomic_float::AtomicF32,
+>>>>>>> master
 }
 
 impl Default for ParameterValues {
     fn default() -> Self {
         Self {
+<<<<<<< HEAD
             master_gain: AtomicF32::new(1.0),
             element_selector: std::sync::atomic::AtomicU8::new(1),
             mass: AtomicF32::new(0.5),
             reactivity: AtomicF32::new(0.5),
             state: AtomicF32::new(0.5),
             radiance: AtomicF32::new(0.5),
+=======
+            element_selector: std::sync::atomic::AtomicU8::new(1),
+            mass: atomic_float::AtomicF32::new(0.5),
+            reactivity: atomic_float::AtomicF32::new(0.5),
+            state: atomic_float::AtomicF32::new(0.5),
+            radiance: atomic_float::AtomicF32::new(0.5),
+>>>>>>> master
         }
     }
 }
@@ -332,6 +385,7 @@ impl ParameterValues {
         Arc::new(Self::default())
     }
 
+<<<<<<< HEAD
     /// Get element selector as atomic number (1–94)
     pub fn element_selector(&self) -> u8 {
         self.element_selector
@@ -351,12 +405,21 @@ impl ParameterValues {
     }
 
     /// Set element selector from normalized 0.0–1.0
+=======
+    pub fn element_selector_normalized(&self) -> f32 {
+        (self.element_selector.load(std::sync::atomic::Ordering::Relaxed) as f32 - 1.0) / 93.0
+    }
+
+>>>>>>> master
     pub fn set_element_selector_normalized(&self, normalized: f32) {
         let value = (normalized * 93.0).round().clamp(0.0, 93.0) as u8 + 1;
         self.set_element_selector(value);
     }
 
+<<<<<<< HEAD
     /// Get macro knob values as array [Mass, Reactivity, State, Radiance]
+=======
+>>>>>>> master
     pub fn macro_values(&self) -> [f32; 4] {
         [
             self.mass.load(std::sync::atomic::Ordering::Relaxed),
@@ -366,7 +429,10 @@ impl ParameterValues {
         ]
     }
 
+<<<<<<< HEAD
     /// Set parameter by index with validation and clamping
+=======
+>>>>>>> master
     pub fn set_parameter(&self, index: usize, value: f32) {
         // Handle NaN/Inf
         let value = if value.is_finite() { value } else { f32::NAN };
@@ -430,7 +496,10 @@ impl ParameterValues {
         }
     }
 
+<<<<<<< HEAD
     /// Get parameter by index (normalized 0.0–1.0)
+=======
+>>>>>>> master
     pub fn get_parameter(&self, index: usize) -> f32 {
         match ParameterId::from_index(index) {
             Some(ParameterId::MasterGain) => {
@@ -448,6 +517,7 @@ impl ParameterValues {
             None => 0.0,
         }
     }
+<<<<<<< HEAD
 
     /// Get Master Gain as linear gain (0.0–2.0)
     pub fn master_gain_linear(&self) -> f32 {
@@ -481,10 +551,20 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfoCompat> {
         Some(ParameterId::ElementSelector) => Some(ParameterInfoCompat {
             name: "Element Selector".to_string(),
             short_name: "El".to_string(),
+=======
+}
+
+/// Parameter info function for tests
+pub fn parameter_info(index: usize) -> Option<ParameterInfoCompat> {
+    match ParameterId::from_index(index) {
+        Some(ParameterId::ElementSelector) => Some(ParameterInfoCompat {
+            name: "Element Selector".to_string(),
+>>>>>>> master
             min_value: 1.0,
             max_value: 94.0,
             default_value: 1.0,
             step_count: Some(94),
+<<<<<<< HEAD
             discrete: true,
             unit: None,
             flags,
@@ -492,10 +572,16 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfoCompat> {
         Some(ParameterId::Mass) => Some(ParameterInfoCompat {
             name: "Mass".to_string(),
             short_name: "Mass".to_string(),
+=======
+        }),
+        Some(ParameterId::Mass) => Some(ParameterInfoCompat {
+            name: "Mass".to_string(),
+>>>>>>> master
             min_value: 0.0,
             max_value: 1.0,
             default_value: 0.5,
             step_count: None,
+<<<<<<< HEAD
             discrete: false,
             unit: None,
             flags,
@@ -503,10 +589,16 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfoCompat> {
         Some(ParameterId::Reactivity) => Some(ParameterInfoCompat {
             name: "Reactivity".to_string(),
             short_name: "Reac".to_string(),
+=======
+        }),
+        Some(ParameterId::Reactivity) => Some(ParameterInfoCompat {
+            name: "Reactivity".to_string(),
+>>>>>>> master
             min_value: 0.0,
             max_value: 1.0,
             default_value: 0.5,
             step_count: None,
+<<<<<<< HEAD
             discrete: false,
             unit: None,
             flags,
@@ -514,10 +606,16 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfoCompat> {
         Some(ParameterId::State) => Some(ParameterInfoCompat {
             name: "State".to_string(),
             short_name: "State".to_string(),
+=======
+        }),
+        Some(ParameterId::State) => Some(ParameterInfoCompat {
+            name: "State".to_string(),
+>>>>>>> master
             min_value: 0.0,
             max_value: 1.0,
             default_value: 0.5,
             step_count: None,
+<<<<<<< HEAD
             discrete: false,
             unit: None,
             flags,
@@ -525,18 +623,27 @@ pub fn parameter_info(index: usize) -> Option<ParameterInfoCompat> {
         Some(ParameterId::Radiance) => Some(ParameterInfoCompat {
             name: "Radiance".to_string(),
             short_name: "Rad".to_string(),
+=======
+        }),
+        Some(ParameterId::Radiance) => Some(ParameterInfoCompat {
+            name: "Radiance".to_string(),
+>>>>>>> master
             min_value: 0.0,
             max_value: 1.0,
             default_value: 0.5,
             step_count: None,
+<<<<<<< HEAD
             discrete: false,
             unit: None,
             flags,
+=======
+>>>>>>> master
         }),
         None => None,
     }
 }
 
+<<<<<<< HEAD
 /// Compatibility struct for tests and host queries
 #[derive(Debug, Clone)]
 pub struct ParameterInfoCompat {
@@ -667,3 +774,19 @@ fn element_symbol(el: Element) -> &'static str {
         Element::Plutonium => "Pu",
     }
 }
+=======
+/// Compatibility struct for tests
+#[derive(Debug, Clone)]
+pub struct ParameterInfoCompat {
+    /// Parameter name
+    pub name: String,
+    /// Minimum value
+    pub min_value: f32,
+    /// Maximum value
+    pub max_value: f32,
+    /// Default value
+    pub default_value: f32,
+    /// Step count for discrete parameters
+    pub step_count: Option<i32>,
+}
+>>>>>>> master

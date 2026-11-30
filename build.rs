@@ -153,12 +153,16 @@ fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
       "sdkVersion": "3.7.0"
     }}
   ]
+<<<<<<< HEAD
 }}"#,
         plugin_name,
         plugin_name,
         env!("CARGO_PKG_VERSION"),
         "AlZrSe"
     );
+=======
+}}"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), "AlZrSe");
+>>>>>>> master
 
     fs::write(resources_dir.join("moduleinfo.json"), module_info).ok();
 
@@ -169,14 +173,18 @@ fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
 fn create_linux_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     use std::fs;
 
+<<<<<<< HEAD
     let so_name = format!("lib{}.so", plugin_name.replace(' ', ""));
+=======
+    let so_name = "libPeriodicInstruments.so".to_string();
+>>>>>>> master
     let so_path = out_dir.join(&so_name);
 
     if !so_path.exists() {
-        // Try alternative naming
-        let alt_so = out_dir.join("libperiodic_instruments.so");
-        if alt_so.exists() {
-            fs::copy(&alt_so, &so_path).ok();
+        // Try the cargo output name
+        let cargo_so = out_dir.join("libperiodic_instruments.so");
+        if cargo_so.exists() {
+            fs::copy(&cargo_so, &so_path).ok();
         } else {
             eprintln!("Warning: Shared library not found at {:?}", so_path);
             return;
@@ -209,12 +217,16 @@ fn create_linux_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
       "sdkVersion": "3.7.0"
     }}
   ]
+<<<<<<< HEAD
 }}"#,
         plugin_name,
         plugin_name,
         env!("CARGO_PKG_VERSION"),
         "AlZrSe"
     );
+=======
+}}"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), "AlZrSe");
+>>>>>>> master
 
     fs::write(resources_dir.join("moduleinfo.json"), module_info).ok();
 
@@ -275,12 +287,16 @@ fn create_macos_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     <key>CSResourcesFileMapped</key>
     <true/>
 </dict>
+<<<<<<< HEAD
 </plist>"#,
         plugin_name,
         plugin_name,
         env!("CARGO_PKG_VERSION"),
         env!("CARGO_PKG_VERSION")
     );
+=======
+</plist>"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), env!("CARGO_PKG_VERSION"));
+>>>>>>> master
 
     fs::write(contents_dir.join("Info.plist"), info_plist).ok();
 
@@ -298,12 +314,16 @@ fn create_macos_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
       "sdkVersion": "3.7.0"
     }}
   ]
+<<<<<<< HEAD
 }}"#,
         plugin_name,
         plugin_name,
         env!("CARGO_PKG_VERSION"),
         "AlZrSe"
     );
+=======
+}}"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), "AlZrSe");
+>>>>>>> master
 
     fs::write(resources_dir.join("moduleinfo.json"), module_info).ok();
 

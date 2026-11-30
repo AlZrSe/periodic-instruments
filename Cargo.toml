@@ -14,11 +14,19 @@ name = "periodic_instruments"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+<<<<<<< HEAD
 # VST3 plugin framework with editor support
 nice-plug = { version = "0.3", features = ["vst3", "editor"] }
 
 # GUI framework (re-exported via nice-plug)
 iced = { version = "0.12", features = ["default"] }
+=======
+# VST3 plugin framework with iced GUI support
+nice-plug = { version = "0.3", features = ["vst3", "editor"] }
+
+# GUI framework (re-exported via nice-plug)
+iced = { version = "0.12", features = ["default", "wgpu", "multi-window"] }
+>>>>>>> master
 
 # Atomic floats for lock-free parameter sharing
 atomic_float = "1.1"
@@ -27,9 +35,12 @@ atomic_float = "1.1"
 parking_lot = "0.12"
 crossbeam-channel = "0.5"
 
+<<<<<<< HEAD
 # Parameter smoothing - using custom implementation
 # nih-plug = { version = "0.4", features = ["vst3"] }
 
+=======
+>>>>>>> master
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -38,6 +49,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
+<<<<<<< HEAD
 [build-dependencies]
 # VST3 bundle creation
 
@@ -47,6 +59,8 @@ tokio = { version = "1.0", features = ["full"] }
 anyhow = "1.0"
 chrono = "0.4"
 
+=======
+>>>>>>> master
 [profile.release]
 lto = true
 opt-level = 3
@@ -65,6 +79,22 @@ vst3 = ["nice-plug/vst3"]
 # For testing without GUI
 headless = []
 
+<<<<<<< HEAD
+=======
+# Enable crash injection for headless testing
+crash-injection = []
+
+[dev-dependencies]
+vst3-host = "0.11"
+junit-report = "0.9"
+tokio = { version = "1", features = ["full"] }
+chrono = "0.4"
+anyhow = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Console"] }
+
+>>>>>>> master
 [workspace]
 members = []
 
