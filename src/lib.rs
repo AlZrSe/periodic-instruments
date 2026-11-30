@@ -15,14 +15,8 @@ pub mod ui;
 
 // Re-export main plugin types for VST3 entry point
 pub use plugin::{
-    PeriodicInstrumentsPlugin,
-    PeriodicInstrumentsProcessor,
-    PLUGIN_NAME,
-    PLUGIN_VENDOR,
-    PLUGIN_VERSION,
-    PLUGIN_CATEGORY,
-    PLUGIN_UNIQUE_ID,
-    PLUGIN_CLASS_ID,
+    PeriodicInstrumentsPlugin, PeriodicInstrumentsProcessor, PLUGIN_CATEGORY, PLUGIN_CLASS_ID,
+    PLUGIN_NAME, PLUGIN_UNIQUE_ID, PLUGIN_VENDOR, PLUGIN_VERSION,
 };
 
 // Export VST3 plugin
