@@ -31,7 +31,10 @@ fn main() {
     // Platform-specific linker args
     if cfg!(target_os = "windows") {
         // Windows: link against VST3 SDK libraries if needed
-        println!("cargo:rustc-link-search=native={}/VST3_SDK", env::var("VST3_SDK").unwrap_or_default());
+        println!(
+            "cargo:rustc-link-search=native={}/VST3_SDK",
+            env::var("VST3_SDK").unwrap_or_default()
+        );
     } else if cfg!(target_os = "linux") {
         // Linux: ensure we link correctly
         println!("cargo:rustc-link-lib=dylib=dl");
@@ -137,7 +140,8 @@ fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     fs::copy(&dll_path, &dest_dll).ok();
 
     // Create moduleinfo.json
-    let module_info = format!(r#"{{
+    let module_info = format!(
+        r#"{{
   "factory": "{}",
   "classes": [
     {{
@@ -149,7 +153,12 @@ fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
       "sdkVersion": "3.7.0"
     }}
   ]
-}}"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), "AlZrSe");
+}}"#,
+        plugin_name,
+        plugin_name,
+        env!("CARGO_PKG_VERSION"),
+        "AlZrSe"
+    );
 
     fs::write(resources_dir.join("moduleinfo.json"), module_info).ok();
 
@@ -162,7 +171,7 @@ fn create_linux_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
 
     let so_name = "libPeriodicInstruments.so".to_string();
     let so_path = out_dir.join(&so_name);
-    
+
     if !so_path.exists() {
         // Try the cargo output name
         let cargo_so = out_dir.join("libperiodic_instruments.so");
@@ -187,7 +196,8 @@ fn create_linux_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     fs::copy(&so_path, &dest_so).ok();
 
     // Create moduleinfo.json
-    let module_info = format!(r#"{{
+    let module_info = format!(
+        r#"{{
   "factory": "{}",
   "classes": [
     {{
@@ -199,7 +209,12 @@ fn create_linux_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
       "sdkVersion": "3.7.0"
     }}
   ]
-}}"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), "AlZrSe");
+}}"#,
+        plugin_name,
+        plugin_name,
+        env!("CARGO_PKG_VERSION"),
+        "AlZrSe"
+    );
 
     fs::write(resources_dir.join("moduleinfo.json"), module_info).ok();
 
@@ -236,7 +251,8 @@ fn create_macos_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     fs::copy(&dylib_path, &dest_dylib).ok();
 
     // Create Info.plist
-    let info_plist = format!(r#"<?xml version="1.0" encoding="UTF-8"?>
+    let info_plist = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -259,12 +275,18 @@ fn create_macos_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     <key>CSResourcesFileMapped</key>
     <true/>
 </dict>
-</plist>"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), env!("CARGO_PKG_VERSION"));
+</plist>"#,
+        plugin_name,
+        plugin_name,
+        env!("CARGO_PKG_VERSION"),
+        env!("CARGO_PKG_VERSION")
+    );
 
     fs::write(contents_dir.join("Info.plist"), info_plist).ok();
 
     // Create moduleinfo.json
-    let module_info = format!(r#"{{
+    let module_info = format!(
+        r#"{{
   "factory": "{}",
   "classes": [
     {{
@@ -276,7 +298,12 @@ fn create_macos_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
       "sdkVersion": "3.7.0"
     }}
   ]
-}}"#, plugin_name, plugin_name, env!("CARGO_PKG_VERSION"), "AlZrSe");
+}}"#,
+        plugin_name,
+        plugin_name,
+        env!("CARGO_PKG_VERSION"),
+        "AlZrSe"
+    );
 
     fs::write(resources_dir.join("moduleinfo.json"), module_info).ok();
 

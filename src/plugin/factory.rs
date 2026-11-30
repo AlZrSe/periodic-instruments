@@ -1,1 +1,0 @@
-//! Plugin factory (stub for nice-plug 0.3 compatibility)

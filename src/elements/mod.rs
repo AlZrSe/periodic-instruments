@@ -5,13 +5,11 @@
 
 /// Element factory for creating element-specific synthesis engines
 pub mod factory {
-    use crate::core::voice_manager::MAX_VOICES;
-    
     /// Atomic number range for elements (H=1 through Pu=94)
     pub const MIN_ATOMIC_NUMBER: u8 = 1;
     pub const MAX_ATOMIC_NUMBER: u8 = 94;
     pub const DEFAULT_ATOMIC_NUMBER: u8 = 1; // Hydrogen
-    
+
     /// Element synthesis type enumeration
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ElementSynthesisType {
@@ -28,7 +26,7 @@ pub mod factory {
         /// Hybrid (multiple engines)
         Hybrid,
     }
-    
+
     /// Element definition containing synthesis parameters
     #[derive(Debug, Clone)]
     pub struct ElementDefinition {
@@ -38,7 +36,7 @@ pub mod factory {
         pub synthesis_type: ElementSynthesisType,
         pub category: ElementCategory,
     }
-    
+
     /// Periodic table category
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ElementCategory {
@@ -53,17 +51,17 @@ pub mod factory {
         Lanthanide,
         Actinide,
     }
-    
+
     /// Get element definition by atomic number
     pub fn get_element(atomic_number: u8) -> Option<&'static ElementDefinition> {
         // Placeholder — will be populated from docs/elements.md in later tasks
-        if atomic_number >= MIN_ATOMIC_NUMBER && atomic_number <= MAX_ATOMIC_NUMBER {
+        if (MIN_ATOMIC_NUMBER..=MAX_ATOMIC_NUMBER).contains(&atomic_number) {
             Some(&HYDROGEN)
         } else {
             None
         }
     }
-    
+
     /// Hydrogen (element 1) — placeholder definition
     static HYDROGEN: ElementDefinition = ElementDefinition {
         atomic_number: 1,
@@ -81,10 +79,10 @@ pub mod parameter_mapping {
     pub const MACRO_REACTIVITY: usize = 1;
     pub const MACRO_STATE: usize = 2;
     pub const MACRO_RADIANCE: usize = 3;
-    
+
     /// Maps element macro values to synthesis engine parameters
     pub fn map_macros_to_engine(
-        element_atomic_number: u8,
+        _element_atomic_number: u8,
         mass: f32,
         reactivity: f32,
         state: f32,
@@ -98,7 +96,7 @@ pub mod parameter_mapping {
             fx_mix: radiance,
         }
     }
-    
+
     /// Engine parameters derived from macro knobs
     #[derive(Debug, Clone, Copy)]
     pub struct EngineParameters {
