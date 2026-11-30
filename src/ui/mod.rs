@@ -55,11 +55,6 @@ impl Sandbox for EditorState {
     }
 }
 
-<<<<<<< HEAD
-=======
-/// Editor type alias (stub)
-
->>>>>>> master
 /// Default editor dimensions
 pub const DEFAULT_WIDTH: u32 = 1200;
 pub const DEFAULT_HEIGHT: u32 = 800;

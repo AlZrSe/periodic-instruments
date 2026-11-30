@@ -4,11 +4,8 @@
 //! with unique synthesis engines per element, macro knob modulation, and a periodic
 //! table-based UI.
 
-<<<<<<< HEAD
-=======
 // Lint attributes temporarily relaxed for CI compatibility
 
->>>>>>> master
 // Core modules
 pub mod core;
 pub mod elements;
@@ -18,10 +15,6 @@ pub mod ui;
 
 // Re-export main plugin types for VST3 entry point
 pub use plugin::{
-<<<<<<< HEAD
-    PeriodicInstrumentsPlugin, PeriodicInstrumentsProcessor, PLUGIN_CATEGORY, PLUGIN_CLASS_ID,
-    PLUGIN_NAME, PLUGIN_UNIQUE_ID, PLUGIN_VENDOR, PLUGIN_VERSION,
-=======
     PeriodicInstrumentsPlugin,
     PeriodicInstrumentsProcessor,
     PLUGIN_NAME,
@@ -30,7 +23,6 @@ pub use plugin::{
     PLUGIN_CATEGORY,
     PLUGIN_UNIQUE_ID,
     PLUGIN_CLASS_ID,
->>>>>>> master
 };
 
 // Export VST3 plugin
@@ -40,11 +32,6 @@ nice_plug::nice_export_vst3!(PeriodicInstrumentsPlugin);
 pub use plugin::parameters::{
     parameter_info, Element, ParameterId, ParameterInfoCompat as ParameterInfo, ParameterValues,
     PARAMETER_COUNT,
-<<<<<<< HEAD
-=======
-    parameter_info,
-    ParameterInfoCompat as ParameterInfo,
->>>>>>> master
 };
 
 /// Plugin version as semver string
@@ -129,14 +116,10 @@ mod tests {
             assert_eq!(info.min_value, 0.0);
             assert_eq!(info.max_value, 1.0);
             assert_eq!(info.default_value, 0.5);
-<<<<<<< HEAD
             assert_eq!(info.step_count, None);
             assert!(!info.discrete);
             assert_eq!(info.unit, None);
             assert!(info.flags.is_empty());
-=======
-            // flags check removed - using compat struct
->>>>>>> master
         }
     }
 
@@ -248,9 +231,6 @@ mod tests {
         assert_eq!(params.element_id(), 2);
 
         // For element 3 (atomic_number=3): normalized = 2/93 ≈ 0.0215
-        params.set_parameter(1, 2.5 / 93.0); // >= 2.5/93 -> rounds to 3 -> element 4? No, 2.5 rounds to 3 -> element 4
-                                             // Actually 2.5 rounds to 2 (banker's rounding) or 3? In Rust, round(2.5) = 3.
-                                             // Let's use 2.4 which rounds to 2 -> element 3
         params.set_parameter(1, 2.4 / 93.0); // rounds to 2 -> element 3
         assert_eq!(params.element_id(), 3);
 

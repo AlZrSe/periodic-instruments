@@ -9,12 +9,8 @@
 //! - Lock-free parameter change queue
 //! - Host parameter synchronization
 
-<<<<<<< HEAD
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 use nice_plug::prelude::*;
-=======
-use std::sync::Arc;
->>>>>>> master
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -59,7 +55,6 @@ impl PreviousParamValues {
 
 /// Audio processor state
 pub struct PeriodicInstrumentsProcessor {
-<<<<<<< HEAD
     /// Shared parameter values (atomic, for audio thread reads)
     parameters: Arc<crate::plugin::parameters::ParameterValues>,
     /// Host-facing parameters (for reading current values from DAW/automation)
@@ -86,23 +81,10 @@ pub struct PeriodicInstrumentsProcessor {
     current_element: u8,
     /// Previous parameter values for change detection
     prev_params: PreviousParamValues,
-=======
-    /// Shared parameter values
-    parameters: Arc<crate::plugin::parameters::ParameterValues>,
-    /// Current sample rate
-    sample_rate: f32,
-    /// Current maximum block size
-    max_block_size: u32,
-    /// Bypass state
-    bypassed: AtomicBool,
-    /// Processing active flag
-    active: AtomicBool,
->>>>>>> master
 }
 
 impl PeriodicInstrumentsProcessor {
     /// Create new processor instance
-<<<<<<< HEAD
     pub fn new(
         sample_rate: f32,
         _max_block_size: u32,
@@ -185,26 +167,10 @@ impl PeriodicInstrumentsProcessor {
         self.current_element = element;
     }
 
-=======
-    pub fn new(sample_rate: f32, max_block_size: u32) -> Self {
-        let max_block = max_block_size as usize;
-        assert!(max_block <= MAX_BLOCK_SIZE, "Block size exceeds maximum");
-
-        Self {
-            parameters: crate::plugin::parameters::ParameterValues::new(),
-            sample_rate,
-            max_block_size,
-            bypassed: AtomicBool::new(false),
-            active: AtomicBool::new(false),
-        }
-    }
-
->>>>>>> master
     /// Get parameter values (for editor/automation)
     pub fn parameters(&self) -> Arc<crate::plugin::parameters::ParameterValues> {
         Arc::clone(&self.parameters)
     }
-<<<<<<< HEAD
 
     /// Get the parameter event sender (for host thread)
     pub fn param_sender(&self) -> &Sender<ParamEvent> {
@@ -418,11 +384,3 @@ impl PeriodicInstrumentsProcessor {
         self.init_smoothers(sample_rate);
     }
 }
-=======
-
-    /// Set bypass state
-    pub fn set_bypass(&mut self, bypassed: bool) {
-        self.bypassed.store(bypassed, Ordering::Relaxed);
-    }
-}
->>>>>>> master
