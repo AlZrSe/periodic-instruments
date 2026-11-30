@@ -75,6 +75,10 @@ jobs:
       - name: Build release with crash-injection
         run: cargo build --release --features crash-injection
 
+      # --- Build Headless Test Example ---
+      - name: Build headless test example
+        run: cargo build --example headless_host --features crash-injection
+
       # --- Create VST3 Bundle ---
       - name: Create VST3 bundle
         shell: bash
@@ -178,7 +182,7 @@ jobs:
           attempt=1
           while [ $attempt -le $max_attempts ]; do
             echo "Attempt $attempt of $max_attempts..."
-            if cargo test --features "headless crash-injection" --test headless_host -- \
+            if PLUGIN_PATH="target/release/Periodic Instruments.vst3" cargo run --example headless_host --features "crash-injection" -- \
               --test-threads=1 \
               --nocapture; then
               echo "Tests passed on attempt $attempt"
@@ -193,7 +197,7 @@ jobs:
           done
           echo "All attempts failed"
           exit 1
-        timeout-minutes: 3
+        timeout-minutes: 5
         env:
           RUST_TEST_THREADS: 1
 

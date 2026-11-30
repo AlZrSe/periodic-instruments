@@ -639,7 +639,11 @@ fn generate_junit_xml(results: &[TestResult], total_duration_ms: u64) -> String 
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let plugin_path = PathBuf::from("target/release/Periodic Instruments.vst3").canonicalize()?;
+    // Allow plugin path override via environment variable for CI
+    let plugin_path = std::env::var("PLUGIN_PATH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("target/release/Periodic Instruments.vst3"))
+        .canonicalize()?;
 
     println!("Loading plugin from: {}", plugin_path.display());
     println!("Running headless tests (TS-H07 through TS-H15)...\n");
