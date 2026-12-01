@@ -67,6 +67,10 @@ Load the `agent-team` skill at the start of a development session.
 - **Do not commit `.md` files that duplicate content already present in the
   issue description or comments** (specs, user stories, acceptance criteria,
   etc. live in the issue, not in the repo).
+- **Repository root markdown policy**: Only `README.md` and `AGENTS.md` may exist in the repository root. All other markdown (specifications, QA reports, grooming docs, etc.) **must** be placed in the appropriate subfolder:
+  - Specifications → `specs/task-<number>-<short-desc>/`
+  - Documentation → `docs/`
+  - QA reports → `reports/` (if needed)
 - Enforce definition of done (`templates/definition-of-done.md`).
 
 ## Issue label management

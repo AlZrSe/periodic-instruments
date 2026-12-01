@@ -1,23 +1,12 @@
 //! DSP core module — voice manager, modulation, parameter mapping
 //!
 //! This module contains the core DSP infrastructure for the plugin.
-//! Currently empty — implementations will be added in subsequent tasks.
 
 /// Voice management for polyphonic synthesis (up to 64 voices)
-pub mod voice_manager {
-    /// Maximum number of simultaneous voices
-    pub const MAX_VOICES: usize = 64;
+pub mod voice_manager;
 
-    /// Placeholder for voice manager implementation
-    #[derive(Default)]
-    pub struct VoiceManager;
-
-    impl VoiceManager {
-        pub fn new() -> Self {
-            Self
-        }
-    }
-}
+// Re-export voice manager types
+pub use voice_manager::{MidiEvent, VoiceManager, MAX_VOICES};
 
 /// Modulation system — sources, destinations, routing
 pub mod modulation {
