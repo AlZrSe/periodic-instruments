@@ -20,6 +20,7 @@ use nice_plug::prelude::ParentWindowHandle;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
+use crate::core::MidiEvent;
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -155,7 +156,7 @@ impl Plugin for PeriodicInstrumentsPlugin {
         &mut self,
         buffer: &mut Buffer,
         _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
+        context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         // Synchronize host parameters and drain parameter change events at start of process block
         if let Some(processor) = &mut self.processor {
@@ -170,13 +171,34 @@ impl Plugin for PeriodicInstrumentsPlugin {
 
             // Update element if changed
             processor.update_element_if_changed();
-        }
 
-        // Output silence (stub - DSP engine comes in Task 004)
-        let num_samples = buffer.samples();
-        for channel in buffer.as_slice() {
-            for sample in channel.iter_mut().take(num_samples) {
-                *sample = 0.0;
+            // Collect MIDI events from host using next_event()
+            while let Some(event) = context.next_event() {
+                if let Some(our_event) = convert_note_event(&event) {
+                    let _ = processor.push_midi_event(our_event);
+                }
+            }
+
+            // Process MIDI events (handles voice allocation, stealing, sustain, etc.)
+            processor.process_midi_events();
+
+            // Render active voices to output buffers
+            let channels = buffer.as_slice();
+            if channels.len() >= 2 {
+                let (output_l, rest) = channels.split_first_mut().unwrap();
+                let output_r = &mut rest[0];
+                processor.render_voices(output_l, output_r);
+            }
+
+            // Advance voice manager state (release envelopes, etc.)
+            processor.advance_voice_manager();
+        } else {
+            // No processor - output silence
+            let num_samples = buffer.samples();
+            for channel in buffer.as_slice() {
+                for sample in channel.iter_mut().take(num_samples) {
+                    *sample = 0.0;
+                }
             }
         }
         ProcessStatus::Normal
@@ -184,6 +206,46 @@ impl Plugin for PeriodicInstrumentsPlugin {
 
     fn deactivate(&mut self) {
         self.processor = None;
+    }
+}
+
+/// Convert nice-plug NoteEvent to internal MidiEvent
+fn convert_note_event(event: &nice_plug::prelude::NoteEvent<()>) -> Option<MidiEvent> {
+    use nice_plug::prelude::NoteEvent as NiceNoteEvent;
+    use crate::core::voice_manager::MidiEvent as OurMidiEvent;
+
+    match event {
+        NiceNoteEvent::NoteOn { channel, note, velocity, .. } => {
+            if *channel <= 15 && *note <= 127 {
+                // Convert velocity from f32 [0, 1] to u8 [0, 127]
+                let vel = (velocity * 127.0).clamp(0.0, 127.0) as u8;
+                if vel > 0 {
+                    Some(OurMidiEvent::note_on(*channel, *note, vel))
+                } else {
+                    // Velocity 0 is NoteOff
+                    Some(OurMidiEvent::note_off(*channel, *note))
+                }
+            } else {
+                None
+            }
+        }
+        NiceNoteEvent::NoteOff { channel, note, .. } => {
+            if *channel <= 15 && *note <= 127 {
+                Some(OurMidiEvent::note_off(*channel, *note))
+            } else {
+                None
+            }
+        }
+        NiceNoteEvent::MidiCC { channel, cc, value, .. } => {
+            if *channel <= 15 && *cc <= 127 {
+                // Convert value from f32 [0, 1] to u8 [0, 127]
+                let val = (value * 127.0).clamp(0.0, 127.0) as u8;
+                Some(OurMidiEvent::cc(*channel, *cc, val))
+            } else {
+                None
+            }
+        }
+        _ => None, // Ignore other event types (poly pressure, channel pressure, pitch bend, etc.)
     }
 }
 

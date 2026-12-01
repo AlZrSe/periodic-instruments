@@ -55,6 +55,10 @@ panic = "abort"
 inherits = "release"
 debug = true
 
+[[bench]]
+name = "voice_manager"
+harness = false
+
 [features]
 default = ["vst3"]
 vst3 = ["nice-plug/vst3"]

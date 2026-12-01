@@ -1,7 +1,8 @@
 //! Audio processor — allocation-free process callback
 //!
 //! Implements the VST3 audio processing callback with:
-//! - Silence output (stub implementation)
+//! - Voice management for up to 64 voices
+//! - MIDI event handling (Note On/Off, CC 64 Sustain, CC 123 All Notes Off)
 //! - Allocation-free on audio thread
 //! - Variable block size and sample rate support
 //! - Bypass handling
@@ -9,6 +10,7 @@
 //! - Lock-free parameter change queue
 //! - Host parameter synchronization
 
+use crate::core::voice_manager::{MidiEvent, VoiceManager};
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 use nice_plug::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -59,6 +61,12 @@ pub struct PeriodicInstrumentsProcessor {
     parameters: Arc<crate::plugin::parameters::ParameterValues>,
     /// Host-facing parameters (for reading current values from DAW/automation)
     host_params: Arc<crate::plugin::parameters::PeriodicInstrumentsParams>,
+    /// Voice manager for polyphonic synthesis (up to 64 voices)
+    voice_manager: VoiceManager,
+    /// Pre-allocated MIDI event buffer (allocation-free)
+    midi_events: [MidiEvent; 256],
+    /// Number of MIDI events in buffer
+    midi_event_count: usize,
     /// Bypass state
     bypassed: AtomicBool,
     /// Sample rate for smoothing calculations
@@ -96,6 +104,9 @@ impl PeriodicInstrumentsProcessor {
         let mut processor = Self {
             parameters,
             host_params,
+            voice_manager: VoiceManager::new(),
+            midi_events: [MidiEvent::note_off(0, 0); 256], // Initialize with dummy events
+            midi_event_count: 0,
             bypassed: AtomicBool::new(false),
             sample_rate,
             gain_smoother: Smoother::none(),
@@ -382,5 +393,74 @@ impl PeriodicInstrumentsProcessor {
         self.sample_rate = sample_rate;
         // Reinitialize smoothers with new sample rate
         self.init_smoothers(sample_rate);
+    }
+
+    /// Get mutable reference to voice manager
+    pub fn voice_manager(&mut self) -> &mut VoiceManager {
+        &mut self.voice_manager
+    }
+
+    /// Get reference to voice manager
+    pub fn voice_manager_ref(&self) -> &VoiceManager {
+        &self.voice_manager
+    }
+
+    /// Add a MIDI event to the buffer (called from process context)
+    /// Returns false if buffer is full (event dropped)
+    pub fn push_midi_event(&mut self, event: MidiEvent) -> bool {
+        if self.midi_event_count < self.midi_events.len() {
+            self.midi_events[self.midi_event_count] = event;
+            self.midi_event_count += 1;
+            true
+        } else {
+            false // Buffer full, drop event
+        }
+    }
+
+    /// Process all buffered MIDI events and clear buffer
+    /// Call at the start of each process block
+    pub fn process_midi_events(&mut self) {
+        if self.midi_event_count > 0 {
+            let events = &self.midi_events[..self.midi_event_count];
+            self.voice_manager.handle_midi_events(events);
+            self.midi_event_count = 0;
+        }
+    }
+
+    /// Render active voices to output buffers (stub - DSP comes in MVP-05)
+    /// Returns number of active voices rendered
+    pub fn render_voices(&mut self, output_l: &mut [f32], output_r: &mut [f32]) -> usize {
+        let active_count = self.voice_manager.active_count();
+        
+        // For now, output silence (DSP engine implemented in MVP-05)
+        // Iterate active voices to prepare for DSP integration
+        for voice in self.voice_manager.iter_active_mut() {
+            // Voice rendering stub - will be replaced with actual DSP
+            // Each voice would generate samples based on its note, velocity, etc.
+            // For now we just ensure the iteration works
+            let _note = voice.note;
+            let _velocity = voice.velocity;
+            let _release = voice.release_phase;
+        }
+        
+        // Clear output buffers (silence)
+        for sample in output_l.iter_mut() {
+            *sample = 0.0;
+        }
+        for sample in output_r.iter_mut() {
+            *sample = 0.0;
+        }
+        
+        active_count
+    }
+
+    /// Advance voice manager state after rendering (release envelopes, etc.)
+    pub fn advance_voice_manager(&mut self) {
+        self.voice_manager.advance_block();
+    }
+
+    /// Handle voice release completion (called by DSP when envelope finishes)
+    pub fn mark_voice_free(&mut self, index: usize) {
+        self.voice_manager.mark_voice_free(index);
     }
 }
