@@ -431,7 +431,7 @@ impl PeriodicInstrumentsProcessor {
     /// Returns number of active voices rendered
     pub fn render_voices(&mut self, output_l: &mut [f32], output_r: &mut [f32]) -> usize {
         let active_count = self.voice_manager.active_count();
-        
+
         // For now, output silence (DSP engine implemented in MVP-05)
         // Iterate active voices to prepare for DSP integration
         for voice in self.voice_manager.iter_active_mut() {
@@ -442,7 +442,7 @@ impl PeriodicInstrumentsProcessor {
             let _velocity = voice.velocity;
             let _release = voice.release_phase;
         }
-        
+
         // Clear output buffers (silence)
         for sample in output_l.iter_mut() {
             *sample = 0.0;
@@ -450,7 +450,7 @@ impl PeriodicInstrumentsProcessor {
         for sample in output_r.iter_mut() {
             *sample = 0.0;
         }
-        
+
         active_count
     }
 

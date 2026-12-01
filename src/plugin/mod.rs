@@ -12,6 +12,7 @@ pub mod processor;
 // Re-export processor for external use
 pub use processor::PeriodicInstrumentsProcessor;
 
+use crate::core::voice_manager::MidiEvent;
 use nice_plug::context::gui::GuiContext;
 use nice_plug::editor::dpi::PhysicalSize;
 use nice_plug::editor::HostMethods;
@@ -20,7 +21,6 @@ use nice_plug::prelude::ParentWindowHandle;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
-use crate::core::MidiEvent;
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -211,11 +211,16 @@ impl Plugin for PeriodicInstrumentsPlugin {
 
 /// Convert nice-plug NoteEvent to internal MidiEvent
 fn convert_note_event(event: &nice_plug::prelude::NoteEvent<()>) -> Option<MidiEvent> {
-    use nice_plug::prelude::NoteEvent as NiceNoteEvent;
     use crate::core::voice_manager::MidiEvent as OurMidiEvent;
+    use nice_plug::prelude::NoteEvent as NiceNoteEvent;
 
     match event {
-        NiceNoteEvent::NoteOn { channel, note, velocity, .. } => {
+        NiceNoteEvent::NoteOn {
+            channel,
+            note,
+            velocity,
+            ..
+        } => {
             if *channel <= 15 && *note <= 127 {
                 // Convert velocity from f32 [0, 1] to u8 [0, 127]
                 let vel = (velocity * 127.0).clamp(0.0, 127.0) as u8;
@@ -236,7 +241,9 @@ fn convert_note_event(event: &nice_plug::prelude::NoteEvent<()>) -> Option<MidiE
                 None
             }
         }
-        NiceNoteEvent::MidiCC { channel, cc, value, .. } => {
+        NiceNoteEvent::MidiCC {
+            channel, cc, value, ..
+        } => {
             if *channel <= 15 && *cc <= 127 {
                 // Convert value from f32 [0, 1] to u8 [0, 127]
                 let val = (value * 127.0).clamp(0.0, 127.0) as u8;
