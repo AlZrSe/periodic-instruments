@@ -9,6 +9,7 @@
 // Core modules
 pub mod core;
 pub mod elements;
+pub mod engines;
 pub mod fx;
 pub mod plugin;
 pub mod ui;

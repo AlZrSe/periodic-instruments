@@ -124,7 +124,7 @@ pub mod voice_manager {
     }
 
     /// Voice state for polyphonic synthesis
-    #[derive(Debug, Clone, Copy)]
+    #[derive(Debug)]
     pub struct Voice {
         /// MIDI note number (0-127)
         pub note: u8,
@@ -140,6 +140,10 @@ pub mod voice_manager {
         pub channel: u8,
         /// Held by sustain pedal (CC 64)
         pub sustained: bool,
+        /// Synthesis engine for this voice (determined by element category)
+        pub engine: Option<Box<dyn crate::core::engine::VoiceEngine>>,
+        /// Engine kind for quick comparison
+        pub engine_kind: Option<crate::core::engine::EngineKind>,
     }
 
     impl Voice {
@@ -153,6 +157,8 @@ pub mod voice_manager {
                 release_phase: false,
                 channel: 0,
                 sustained: false,
+                engine: None,
+                engine_kind: None,
             }
         }
 
@@ -161,7 +167,7 @@ pub mod voice_manager {
             !self.active
         }
 
-        /// Reset voice to inactive state
+        /// Reset voice to inactive state (drops engine)
         pub fn reset(&mut self) {
             self.note = 0;
             self.velocity = 0;
@@ -170,6 +176,8 @@ pub mod voice_manager {
             self.release_phase = false;
             self.channel = 0;
             self.sustained = false;
+            self.engine = None;
+            self.engine_kind = None;
         }
     }
 
@@ -193,26 +201,18 @@ pub mod voice_manager {
         active_count: usize,
         /// Sustain pedal state (per channel)
         sustain_pedal: [bool; 16],
+        /// Current element atomic number (1-94) for engine selection
+        current_element: u8,
+        /// Current element category for engine selection
+        current_category: crate::elements::factory::ElementCategory,
+        /// Sample rate for engine creation
+        sample_rate: f32,
     }
 
     impl VoiceManager {
-        /// Create a new voice manager with all voices free
+        /// Create a new voice manager with all voices free (default 48kHz)
         pub fn new() -> Self {
-            // Initialize free list as a queue (allocate from index 0 first)
-            // Store in reverse so popping from end gives 0, 1, 2, ...
-            let mut free_list = [0; MAX_VOICES];
-            for i in 0..MAX_VOICES {
-                free_list[MAX_VOICES - 1 - i] = i;
-            }
-
-            Self {
-                voices: [Voice::new(); MAX_VOICES],
-                next_age: 0,
-                free_list,
-                free_count: MAX_VOICES,
-                active_count: 0,
-                sustain_pedal: [false; 16],
-            }
+            Self::with_sample_rate(48000.0)
         }
 
         /// Process incoming MIDI events (called at start of process block)
@@ -289,6 +289,11 @@ pub mod voice_manager {
             self.voices[voice_idx].release_phase = false;
             self.voices[voice_idx].channel = channel as u8;
             self.voices[voice_idx].sustained = self.sustain_pedal[channel];
+
+            // Create engine for this voice based on current category
+            let kind = crate::core::engine_factory::engine_for_category(self.current_category);
+            self.voices[voice_idx].engine = Some(crate::core::engine_factory::create_engine(kind, self.sample_rate, None));
+            self.voices[voice_idx].engine_kind = Some(kind);
         }
 
         /// Handle Note Off event
@@ -301,6 +306,10 @@ pub mod voice_manager {
                     } else {
                         // Start release phase
                         voice.release_phase = true;
+                    }
+                    // Trigger engine note_off
+                    if let Some(engine) = &mut voice.engine {
+                        engine.note_off(64);
                     }
                     return;
                 }
@@ -472,6 +481,92 @@ pub mod voice_manager {
             self.active_count = 0;
             self.sustain_pedal = [false; 16];
         }
+
+        /// Create a voice manager with specific sample rate
+        pub fn with_sample_rate(sample_rate: f32) -> Self {
+            let mut free_list = [0; MAX_VOICES];
+            for i in 0..MAX_VOICES {
+                free_list[MAX_VOICES - 1 - i] = i;
+            }
+
+            let current_element = 1;
+            let current_category = crate::elements::factory::ElementCategory::AlkaliMetal;
+
+            Self {
+                voices: core::array::from_fn(|_| Voice::new()),
+                next_age: 0,
+                free_list,
+                free_count: MAX_VOICES,
+                active_count: 0,
+                sustain_pedal: [false; 16],
+                current_element,
+                current_category,
+                sample_rate,
+            }
+        }
+
+        /// Update current element and swap engines if category changed
+        /// Returns true if engines were swapped
+        pub fn set_element(&mut self, atomic_number: u8) -> bool {
+            let new_category = crate::elements::factory::get_element_category(atomic_number);
+            if new_category == self.current_category {
+                self.current_element = atomic_number;
+                return false;
+            }
+
+            let old_category = self.current_category;
+            self.current_element = atomic_number;
+            self.current_category = new_category;
+
+            let new_kind = crate::core::engine_factory::engine_for_category(new_category);
+            #[cfg(debug_assertions)]
+            eprintln!(
+                "VoiceManager: Element {} category changed {:?} -> {:?}, swapping engines to {:?}",
+                atomic_number, old_category, new_category, new_kind
+            );
+
+            for voice in &mut self.voices {
+                if voice.active {
+                    voice.engine = Some(crate::core::engine_factory::create_engine(new_kind, self.sample_rate, None));
+                    voice.engine_kind = Some(new_kind);
+                }
+            }
+
+            true
+        }
+
+        /// Get current element atomic number
+        pub fn current_element(&self) -> u8 {
+            self.current_element
+        }
+
+        /// Get current element category
+        pub fn current_category(&self) -> crate::elements::factory::ElementCategory {
+            self.current_category
+        }
+
+        /// Call engine.note_on for all active voices with current VoiceParams
+        /// Called from processor at start of render block
+        pub fn trigger_engine_note_on(&mut self, params: &crate::core::element_config::VoiceParams) {
+            for voice in &mut self.voices {
+                if voice.active && !voice.release_phase {
+                    if let Some(engine) = &mut voice.engine {
+                        engine.note_on(voice.note, voice.velocity, params);
+                    }
+                }
+            }
+        }
+
+        /// Call engine.note_off for voices in release phase
+        pub fn trigger_engine_note_off(&mut self) {
+            for voice in &mut self.voices {
+                if voice.active && voice.release_phase {
+                    if let Some(engine) = &mut voice.engine {
+                        engine.note_off(64);
+                    }
+                }
+            }
+        }
     }
 
     impl Default for VoiceManager {
@@ -536,11 +631,33 @@ pub mod element_config;
 // Re-export element config types
 pub use element_config::{ElementConfig, VoiceParams};
 
-/// Per-voice DSP render engine
+/// Per-voice DSP render engine (legacy - kept for compatibility)
 pub mod voice;
 
-// Re-export voice types
-pub use voice::Voice;
+// Re-export legacy voice types
+pub use voice::Voice as LegacyVoice;
+
+// Voice manager is defined inline above (lines 4-482)
+// Re-export voice manager types from the inline module
+pub use self::voice_manager::{VoiceManager, Voice, MidiEvent, MAX_VOICES};
+
+/// Synthesis engine abstraction (EngineKind, VoiceEngine trait)
+pub mod engine;
+
+// Re-export engine types
+pub use engine::{EngineKind, VoiceEngine, PatchError};
+
+/// Engine factory (category -> kind mapping, engine creation)
+pub mod engine_factory;
+
+// Re-export factory functions
+pub use engine_factory::{engine_for_category, create_engine, create_engine_for_element};
+
+/// Patch/preset data structures
+pub mod patch;
+
+// Re-export patch types
+pub use patch::{Patch, SubtractivePatch, FMPatch};
 
 #[cfg(test)]
 mod tests {
@@ -554,7 +671,7 @@ mod tests {
         let _filt = Filter::new(48000.0);
         let _elem = ElementConfig::default_hydrogen();
         let _params = VoiceParams::default();
-        let _voice = Voice::new(48000.0);
-        let _vm = voice_manager::VoiceManager::new();
+        let _voice = LegacyVoice::new(48000.0);
+        let _vm = VoiceManager::new();
     }
 }
