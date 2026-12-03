@@ -83,6 +83,16 @@ impl Oscillator {
         self.phase as f32 / (u64::MAX as f32)
     }
 
+    /// Get current phase increment (for FM phase modulation)
+    pub fn phase_inc(&self) -> u64 {
+        self.phase_inc
+    }
+
+    /// Set phase increment directly (for FM phase modulation)
+    pub fn set_phase_inc(&mut self, phase_inc: u64) {
+        self.phase_inc = phase_inc;
+    }
+
     /// Generate the next sample
     ///
     /// This is the hot path - branchless phase advance with wraparound

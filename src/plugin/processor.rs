@@ -104,7 +104,7 @@ impl PeriodicInstrumentsProcessor {
         let mut processor = Self {
             parameters,
             host_params,
-            voice_manager: VoiceManager::new(),
+            voice_manager: VoiceManager::with_sample_rate(sample_rate),
             midi_events: [MidiEvent::note_off(0, 0); 256], // Initialize with dummy events
             midi_event_count: 0,
             bypassed: AtomicBool::new(false),
@@ -268,7 +268,8 @@ impl PeriodicInstrumentsProcessor {
                 }
                 Ok(ParamEvent::ElementChanged { old: _old, new }) => {
                     self.current_element = new;
-                    // Element change notification would go to DSP engine here
+                    // Notify voice manager to swap engines if category changed
+                    self.voice_manager.set_element(new);
                     #[cfg(debug_assertions)]
                     eprintln!("Element changed: {} -> {}", _old, new);
                 }
@@ -427,29 +428,56 @@ impl PeriodicInstrumentsProcessor {
         }
     }
 
-    /// Render active voices to output buffers (stub - DSP comes in MVP-05)
+    /// Render active voices to output buffers using synthesis engines
     /// Returns number of active voices rendered
     pub fn render_voices(&mut self, output_l: &mut [f32], output_r: &mut [f32]) -> usize {
+        let block_size = output_l.len();
         let active_count = self.voice_manager.active_count();
 
-        // For now, output silence (DSP engine implemented in MVP-05)
-        // Iterate active voices to prepare for DSP integration
-        for voice in self.voice_manager.iter_active_mut() {
-            // Voice rendering stub - will be replaced with actual DSP
-            // Each voice would generate samples based on its note, velocity, etc.
-            // For now we just ensure the iteration works
-            let _note = voice.note;
-            let _velocity = voice.velocity;
-            let _release = voice.release_phase;
+        if active_count == 0 {
+            // Clear output buffers (silence)
+            output_l.fill(0.0);
+            output_r.fill(0.0);
+            return 0;
         }
 
-        // Clear output buffers (silence)
-        for sample in output_l.iter_mut() {
-            *sample = 0.0;
+        // Get smoothed parameters for this block
+        let gain = self.smoothed_gain();
+        let macros = self.smoothed_macros();
+        let element = self.current_element();
+
+        // Create VoiceParams for this block
+        let voice_params = crate::core::element_config::VoiceParams {
+            master_gain: gain,
+            mass: macros[0],
+            reactivity: macros[1],
+            state: macros[2],
+            radiance: macros[3],
+            element: crate::core::element_config::ElementConfig::from_atomic_number(element),
+        };
+
+        // Trigger engine note_on for newly active voices (not in release)
+        self.voice_manager.trigger_engine_note_on(&voice_params);
+
+        // Prepare stereo output buffer (interleaved for engine)
+        let mut stereo_buffer = vec![0.0f32; block_size * 2];
+
+        // Render each active voice
+        for voice in self.voice_manager.iter_active_mut() {
+            if let Some(engine) = &mut voice.engine {
+                // Engine renders stereo interleaved
+                engine.render_block(&mut stereo_buffer, &voice_params, block_size);
+
+                // Add to output buffers (L and R)
+                for i in 0..block_size {
+                    output_l[i] += stereo_buffer[i * 2];
+                    output_r[i] += stereo_buffer[i * 2 + 1];
+                }
+            }
         }
-        for sample in output_r.iter_mut() {
-            *sample = 0.0;
-        }
+
+        // Trigger engine note_off for voices in release
+        self.voice_manager.trigger_engine_note_off();
 
         active_count
     }
