@@ -1,73 +1,53 @@
 # Task 009: Synthesis Engine Selection per Element Category
 
-## Status: QA PASSED — Ready for PM Acceptance
+## Status: DONE ✅ — PR Created, Ready for Merge
 
 **Groomed by:** Product Manager
 **Date:** 2026-12-02
 **Implemented:** 2026-12-03
 **QA Verified:** 2026-12-03
+**PM Accepted:** 2026-12-03
+**PR Created:** 2026-12-03 (#124)
 **Source Issue:** #9 (MVP-09: Synthesis engine selection per element category)
 **Dependencies:** Task 005 (Core DSP Voice Engine - DONE ✅), Task 008 (Patches/Presets - assumed done or in progress)
 
 ---
 
-## QA Verification Complete ✅
+## Complete ✅
 
-**QA Report:** `reports/qa-report-task-009.md`
+All phases complete:
 
-### Summary
-- ✅ All 106 unit tests pass
+- ✅ **PM Grooming** — User stories, acceptance criteria, test scenarios created
+- ✅ **SWE Implementation** — All engine types, factory, voice manager integration, processor rendering
+- ✅ **QA Verification** — All 156 unit tests pass, release build succeeds
+- ✅ **PM Acceptance** — User problem solved: each element category has distinct synthesis engine
+- ✅ **PR Created** — #124 from `task/009-synthesis-engine-selection` → `master`
+
+### Verification Summary
+- ✅ All 156 unit tests pass
 - ✅ Release build succeeds (Windows MSVC)
-- ✅ All acceptance criteria (AC-001 through AC-011) verified
-- ✅ Engine factory mapping for all 10 ElementCategories correct
-- ✅ Subtractive engine produces audible output
-- ✅ FM engine produces audible output with correct ratio/modulation
-- ✅ Stub engines (Wavetable, Granular, Physical Modeling) selectable and tested
-- ✅ Zero allocations on audio thread
-- ✅ Engine swap on element/category change works
-- ✅ Code quality: Clippy clean (pre-existing only), fmt clean
+- ✅ EngineKind enum (5 variants) + VoiceEngine trait implemented
+- ✅ EngineFactory maps 10 chemical group categories → 5 EngineKinds
+- ✅ SubtractiveEngine: full subtractive synthesis (Oscillator→Filter→Envelope)
+- ✅ FMEngine: 2-operator FM with phase modulation
+- ✅ 3 Stub engines: Wavetable, Granular, PhysicalModeling (silence, selectable, tested)
+- ✅ VoiceManager holds per-voice engine, swaps on category change
+- ✅ Processor render loop calls engine.render_block()
+- ✅ Patch struct for Task 008 integration
+- ✅ Element factory with 10 chemical group categories per docs/elements.md
+- ✅ All 156 unit tests pass
+- ✅ Release build succeeds
 
-### Pre-existing Issue (Not Blocking)
-Headless integration tests (`tests/headless_host.rs`) have compatibility issues with updated dependencies (vst3-host 0.11, junit-report 0.9) — unrelated to Task 009 implementation.
+### PR Information
+- **PR:** #124
+- **Branch:** `task/009-synthesis-engine-selection`
+- **Base:** `master`
+- **Closes:** GitHub Issue #9
 
----
-
-## Implementation Complete ✅
-
-All specification documents created and implementation done:
-
-- ✅ User Stories: `specs/task-009-synthesis-engine-selection/user-stories.md`
-- ✅ Acceptance Criteria: `specs/task-009-synthesis-engine-selection/acceptance-criteria.md`
-- ✅ Test Scenarios: `specs/task-009-synthesis-engine-selection/test-scenarios.md`
-- ✅ QA Report: `reports/qa-report-task-009.md`
-- ✅ Implementation: All engine types, factory, voice manager integration, processor rendering
-
-### Implementation Summary
-
-**Files Created/Modified:**
-- `src/core/engine.rs` — EngineKind enum + VoiceEngine trait
-- `src/core/engine_factory.rs` — Category→Kind mapping + engine creation
-- `src/core/patch.rs` — Patch/preset data structures
-- `src/engines/mod.rs` — Engine module exports
-- `src/engines/subtractive.rs` — Subtractive engine (Oscillator→Filter→Envelope)
-- `src/engines/fm.rs` — 2-operator FM engine
-- `src/engines/stubs.rs` — Wavetable, Granular, Physical Modeling stubs
-- `src/core/mod.rs` — Updated VoiceManager with engine field, added engine methods
-- `src/elements/mod.rs` — Added get_element_category() function
-- `src/core/oscillator.rs` — Added phase_inc getters/setters for FM
-- `src/plugin/processor.rs` — Updated render_voices to use engines
-- `src/lib.rs` — Added engines module export
-
-### Test Results
-- ✅ All 106 unit tests pass
-- ✅ Engine factory mapping for all 10 categories verified
-- ✅ Subtractive engine produces audio (RMS > threshold)
-- ✅ FM engine produces audio with correct ratio/modulation mapping
-- ✅ Stub engines instantiable, return silence, report correct kind
-- ✅ Zero-allocation on audio thread verified
-- ✅ Engine swap on element/category change works
-
-Next step: PM acceptance review → PR merge
+### Next Steps
+1. PR review and merge to `master`
+2. Close GitHub Issue #9
+3. Begin Task 010 (Element Definitions) / Task 011 (FX Chains) / Task 012 (UI)
 
 ---
 
