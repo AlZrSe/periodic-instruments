@@ -117,6 +117,190 @@ pub fn block_category_to_group_category(block: BlockCategory) -> ElementCategory
     }
 }
 
+/// Element Patch Factory — creates ElementPatch from ElementSpec + MacroKnobs
+pub mod patch_factory {
+    use super::super::mapping::{ElementPatch, MacroKnobs, MacroModRanges, default_macro_mod_ranges};
+    use super::super::spec::ElementSpec;
+    use crate::core::oscillator::Waveform;
+
+    /// Default base cutoff frequencies per category (Hz)
+    fn base_cutoff_for_category(category: &super::ElementCategory) -> f32 {
+        match category {
+            super::ElementCategory::AlkaliMetal => 6000.0,
+            super::ElementCategory::AlkalineEarthMetal => 4000.0,
+            super::ElementCategory::TransitionMetal => 3000.0,
+            super::ElementCategory::PostTransitionMetal => 3500.0,
+            super::ElementCategory::Metalloid => 5000.0,
+            super::ElementCategory::Nonmetal => 4500.0,
+            super::ElementCategory::Halogen => 7000.0,
+            super::ElementCategory::NobleGas => 5000.0,
+            super::ElementCategory::Lanthanide => 2500.0,
+            super::ElementCategory::Actinide => 1500.0,
+        }
+    }
+
+    /// Default base resonance per category
+    fn base_resonance_for_category(category: &super::ElementCategory) -> f32 {
+        match category {
+            super::ElementCategory::AlkaliMetal => 0.7,
+            super::ElementCategory::AlkalineEarthMetal => 0.8,
+            super::ElementCategory::TransitionMetal => 1.2,
+            super::ElementCategory::PostTransitionMetal => 1.0,
+            super::ElementCategory::Metalloid => 1.5,
+            super::ElementCategory::Nonmetal => 0.9,
+            super::ElementCategory::Halogen => 1.0,
+            super::ElementCategory::NobleGas => 0.8,
+            super::ElementCategory::Lanthanide => 1.3,
+            super::ElementCategory::Actinide => 1.5,
+        }
+    }
+
+    /// Default envelope times per category
+    fn envelope_for_category(category: &super::ElementCategory) -> (f32, f32, f32, f32) {
+        // (attack, decay, sustain, release)
+        match category {
+            super::ElementCategory::AlkaliMetal => (0.001, 0.3, 0.1, 0.5),
+            super::ElementCategory::AlkalineEarthMetal => (0.001, 0.1, 0.0, 0.2),
+            super::ElementCategory::TransitionMetal => (0.01, 0.5, 0.3, 1.0),
+            super::ElementCategory::PostTransitionMetal => (0.01, 0.4, 0.2, 0.8),
+            super::ElementCategory::Metalloid => (0.005, 0.6, 0.4, 1.5),
+            super::ElementCategory::Nonmetal => (0.01, 0.8, 0.5, 2.0),
+            super::ElementCategory::Halogen => (0.001, 0.2, 0.05, 0.3),
+            super::ElementCategory::NobleGas => (0.1, 2.0, 0.7, 3.0),
+            super::ElementCategory::Lanthanide => (0.05, 1.5, 0.6, 2.5),
+            super::ElementCategory::Actinide => (0.1, 3.0, 0.4, 5.0),
+        }
+    }
+
+    /// Default waveform per category
+    fn waveform_for_category(category: &super::ElementCategory) -> Waveform {
+        match category {
+            super::ElementCategory::AlkaliMetal => Waveform::Sine,
+            super::ElementCategory::AlkalineEarthMetal => Waveform::Sine,
+            super::ElementCategory::TransitionMetal => Waveform::Saw,
+            super::ElementCategory::PostTransitionMetal => Waveform::Saw,
+            super::ElementCategory::Metalloid => Waveform::Square,
+            super::ElementCategory::Nonmetal => Waveform::Saw,
+            super::ElementCategory::Halogen => Waveform::Square,
+            super::ElementCategory::NobleGas => Waveform::Sine,
+            super::ElementCategory::Lanthanide => Waveform::Sine,
+            super::ElementCategory::Actinide => Waveform::Saw,
+        }
+    }
+
+    /// Create an ElementPatch from ElementSpec and MacroKnobs
+    pub fn create_patch(spec: &ElementSpec, macros: MacroKnobs) -> ElementPatch {
+        let category = super::get_element_category(spec.atomic_number);
+
+        // Map all properties
+        let mass_map = super::super::mapping::map_atomic_mass(spec.atomic_mass);
+        let en_map = super::super::mapping::map_electronegativity(spec.electronegativity);
+        let react_map = super::super::mapping::map_reactivity(
+            // Derive reactivity from category and properties
+            derive_reactivity(&category, spec.electronegativity, spec.is_radioactive)
+        );
+        let radio_map = super::super::mapping::map_radioactivity(
+            if spec.is_radioactive { 1.0 } else { 0.0 }
+        );
+        let mag_map = super::super::mapping::map_magnetism(
+            // Derive magnetism from magnetic_moment
+            derive_magnetism(spec.magnetic_moment)
+        );
+        let color_map = super::super::mapping::map_emission_color(spec.emission_color);
+        let valence_map = super::super::mapping::map_valence(spec.valence);
+
+        // Base parameters from category
+        let base_cutoff = base_cutoff_for_category(&category);
+        let base_resonance = base_resonance_for_category(&category);
+        let (base_attack, base_decay, base_sustain, base_release) = envelope_for_category(&category);
+        let waveform = waveform_for_category(&category);
+
+        // Apply property mappings to base parameters
+        let oscillator = super::super::mapping::OscillatorPatch {
+            waveform,
+            pitch_offset_semitones: mass_map.pitch_offset_semitones,
+            harmonic_count: valence_map.harmonic_count,
+            layer_count: valence_map.layer_count,
+            sub_gain: mass_map.sub_gain,
+        };
+
+        let filter = super::super::mapping::FilterPatch {
+            base_cutoff: base_cutoff * (0.5 + en_map.filter_brightness),
+            base_resonance: base_resonance * mag_map.resonance_boost,
+            formant_shift_hz: color_map.formant_shift_hz,
+            spectral_tilt: color_map.spectral_tilt,
+            brightness: en_map.filter_brightness,
+        };
+
+        let envelope = super::super::mapping::EnvelopePatch {
+            base_attack: base_attack / en_map.attack_speed / react_map.env_speed_mult,
+            base_decay: base_decay * mass_map.decay_mult,
+            base_sustain,
+            base_release: base_release * mass_map.decay_mult,
+            speed_mult: react_map.env_speed_mult,
+            decay_release_mult: mass_map.decay_mult,
+        };
+
+        let fx_chain = super::super::mapping::FxChainPatch {
+            chain_type: spec.signature_fx.to_string(),
+            granular_amount: radio_map.granular_amount,
+            lfo_rate_hz: radio_map.lfo_rate_hz,
+            pitch_instability_cents: radio_map.pitch_instability_cents,
+            resonance_boost: mag_map.resonance_boost,
+            glide_time_ms: mag_map.glide_time_ms,
+            harmonic_pull: mag_map.harmonic_pull,
+        };
+
+        ElementPatch {
+            oscillator,
+            filter,
+            envelope,
+            fx_chain,
+            macro_mod: default_macro_mod_ranges(),
+        }
+    }
+
+    /// Derive reactivity value (0.0–1.0) from category and properties
+    fn derive_reactivity(category: &super::ElementCategory, electronegativity: f32, is_radioactive: bool) -> f32 {
+        let base = match category {
+            super::ElementCategory::AlkaliMetal => 0.8,
+            super::ElementCategory::AlkalineEarthMetal => 0.3,
+            super::ElementCategory::TransitionMetal => 0.5,
+            super::ElementCategory::PostTransitionMetal => 0.4,
+            super::ElementCategory::Metalloid => 0.6,
+            super::ElementCategory::Nonmetal => 0.5,
+            super::ElementCategory::Halogen => 0.9,
+            super::ElementCategory::NobleGas => 0.1,
+            super::ElementCategory::Lanthanide => 0.4,
+            super::ElementCategory::Actinide => 0.7,
+        };
+
+        // Higher electronegativity = more reactive
+        let en_factor = (electronegativity / 4.0).clamp(0.0, 1.0) * 0.3;
+
+        // Radioactive elements are more "reactive" in our metaphor
+        let radio_factor = if is_radioactive { 0.2 } else { 0.0 };
+
+        (base + en_factor + radio_factor).clamp(0.0, 1.0)
+    }
+
+    /// Derive magnetism type from magnetic moment
+    fn derive_magnetism(magnetic_moment: f32) -> super::super::magnetism::MagnetismType {
+        if magnetic_moment <= 0.01 {
+            super::super::magnetism::MagnetismType::None
+        } else if magnetic_moment >= 5.0 {
+            super::super::magnetism::MagnetismType::Ferromagnetic
+        } else if magnetic_moment >= 1.0 {
+            super::super::magnetism::MagnetismType::Paramagnetic
+        } else {
+            super::super::magnetism::MagnetismType::Antiferromagnetic
+        }
+    }
+}
+
+/// Re-export patch factory for convenience
+pub use patch_factory::create_patch;
+
 #[cfg(test)]
 mod tests {
     use super::*;
