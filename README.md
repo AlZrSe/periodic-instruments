@@ -60,17 +60,58 @@ The full 94-element roster (sound, signature effects, and human feel / productio
 - **RAM**: 4 GB minimum, 8 GB recommended.
 - **Disk**: ~2 GB for the full pack.
 
+## Installation
+
+### Windows (Standard VST3 Location)
+
+1. Build the release version: `cargo build --release`
+2. The VST3 bundle is at: `target/release/Periodic Instruments.vst3/`
+3. Copy the **entire** `Periodic Instruments.vst3` folder to:
+   ```
+   C:\Program Files\Common Files\VST3\
+   ```
+   (Administrator rights required)
+4. In your DAW, trigger a plugin rescan.
+
+### FL Studio Specific Steps
+
+1. Open **Plugin Manager** (F8 or Options → Manage plugins)
+2. Click **"Find more plugins"** or **"Refresh"** / **"Fast scan"**
+3. Wait for scan to complete
+4. Search for "Periodic" — it should appear as:
+   - **Name**: Periodic Instruments
+   - **Vendor**: AlZrSe
+   - **Category**: Instrument / Synth
+   - **Path**: `C:\Program Files\Common Files\VST3\Periodic Instruments.vst3\Contents\x86_64-win\Periodic Instruments.vst3`
+5. Enable the plugin (check the box) if not auto-enabled
+6. Add to a channel: Plugin picker → "Periodic Instruments" → drag to Channel Rack
+
+### Linux
+
+Copy the `.vst3` bundle to:
+```
+~/.vst3/
+```
+or system-wide:
+```
+/usr/lib/vst3/
+```
+Then rescan in your DAW.
+
+### Verified DAW Versions
+
+- **FL Studio**: 21.2+ (tested on Windows 10/11)
+- **Other VST3 hosts**: Should work with any VST3-compatible host
+
 ## Usage
 
-1. Place the VST3 plugin in your DAW's VST3 folder.
-2. Rescan plugins in your DAW.
-3. The plugin appears under `Instruments / Periodic Instruments`.
-4. Create an instrument track and load `Periodic Instruments`.
-5. Select an element from the periodic-table view — it becomes the active instrument.
-6. Play MIDI notes — the element's default patch loads automatically.
-7. Open the **FX** tab to tweak or bypass the element's signature effects chain.
-8. Use the **Periodic Table** view to switch elements without leaving the plugin window.
-9. Browse presets by group (alkali metals, halogens, lanthanides, ...) or period.
+1. After installation and rescan, the plugin appears under `Instruments / Periodic Instruments`.
+2. Create an instrument track and load `Periodic Instruments`.
+3. Select an element from the periodic-table view — it becomes the active instrument.
+4. Play MIDI notes — the element's default patch loads automatically.
+5. Open the **FX** tab to tweak or bypass the element's signature effects chain.
+6. Use the **Periodic Table** view to switch elements without leaving the plugin window.
+7. Browse presets by group (alkali metals, halogens, lanthanides, ...) or period.
 
 ### Macros
 
