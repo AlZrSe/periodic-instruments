@@ -10,7 +10,9 @@
 //! - Lock-free parameter change queue
 //! - Host parameter synchronization
 
+use crate::core::element_config::{MacroKnobs, VoiceParams};
 use crate::core::voice_manager::{MidiEvent, VoiceManager};
+use crate::elements::{ElementRegistry, factory::create_patch};
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 use nice_plug::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -446,15 +448,16 @@ impl PeriodicInstrumentsProcessor {
         let macros = self.smoothed_macros();
         let element = self.current_element();
 
-        // Create VoiceParams for this block
-        let voice_params = crate::core::element_config::VoiceParams {
-            master_gain: gain,
-            mass: macros[0],
-            reactivity: macros[1],
-            state: macros[2],
-            radiance: macros[3],
-            element: crate::core::element_config::ElementConfig::from_atomic_number(element),
-        };
+        // Get element spec and create patch
+        let spec = ElementRegistry::get(element).unwrap_or_else(|| ElementRegistry::get(1).unwrap());
+        let patch = create_patch(spec, MacroKnobs::DEFAULT);
+
+        // Create VoiceParams for this block using the patch
+        let macro_knobs = MacroKnobs::new(macros[0], macros[1], macros[2], macros[3]);
+        let voice_params = VoiceParams::from_patch(patch, macro_knobs);
+        // Override master_gain with smoothed value
+        let mut voice_params = voice_params;
+        voice_params.master_gain = gain;
 
         // Trigger engine note_on for newly active voices (not in release)
         self.voice_manager.trigger_engine_note_on(&voice_params);

@@ -5,7 +5,8 @@
 
 use crate::core::engine::{EngineKind, VoiceEngine, PatchError};
 use crate::core::element_config::VoiceParams;
-use crate::core::oscillator::{Oscillator, Waveform};
+use crate::elements::mapping::{ElementPatch, OscillatorPatch, FilterPatch, EnvelopePatch, FxChainPatch, default_macro_mod_ranges, MacroKnobs};
+use crate::core::oscillator::Oscillator;
 use crate::core::filter::Filter;
 use crate::core::envelope::{Adsr, Stage};
 use crate::core::patch::Patch;
@@ -45,8 +46,8 @@ impl SubtractiveEngine {
 
     /// Update engine parameters from VoiceParams (called per block or on parameter change).
     fn update_params(&mut self, params: &VoiceParams) {
-        // Oscillator waveform from element config
-        self.oscillator.set_waveform(params.element.waveform);
+        // Oscillator waveform from patch
+        self.oscillator.set_waveform(params.patch.oscillator.waveform);
 
         // Filter: cutoff and resonance from VoiceParams effective_* methods
         self.filter.set_cutoff(params.effective_cutoff(), self.sample_rate);
@@ -163,7 +164,42 @@ impl VoiceEngine for SubtractiveEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::element_config::{ElementConfig, VoiceParams};
+    use crate::core::element_config::VoiceParams;
+    use crate::elements::mapping::{ElementPatch, OscillatorPatch, FilterPatch, EnvelopePatch, FxChainPatch, default_macro_mod_ranges, MacroKnobs};
+    use crate::core::oscillator::Waveform;
+
+    fn create_test_patch(waveform: Waveform) -> ElementPatch {
+        ElementPatch {
+            oscillator: OscillatorPatch {
+                waveform,
+                pitch_offset_semitones: 0.0,
+                harmonic_count: 2,
+                layer_count: 1,
+                sub_gain: 0.0,
+            },
+            filter: FilterPatch {
+                base_cutoff: 8000.0,
+                base_resonance: 0.7,
+                formant_shift_hz: 0.0,
+                spectral_tilt: 0.0,
+                brightness: 0.5,
+            },
+            envelope: EnvelopePatch {
+                base_attack: 0.001,
+                base_decay: 0.5,
+                base_sustain: 0.1,
+                base_release: 1.0,
+                speed_mult: 1.0,
+                decay_release_mult: 1.0,
+            },
+            fx_chain: FxChainPatch::default(),
+            macro_mod: default_macro_mod_ranges(),
+        }
+    }
+
+    fn create_voice_params(patch: ElementPatch) -> VoiceParams {
+        VoiceParams::from_patch(patch, MacroKnobs::DEFAULT)
+    }
 
     #[test]
     fn test_subtractive_engine_creation() {
@@ -175,7 +211,7 @@ mod tests {
     #[test]
     fn test_note_on_off() {
         let mut engine = SubtractiveEngine::new(44100.0);
-        let params = VoiceParams::default();
+        let params = create_voice_params(create_test_patch(Waveform::Sine));
 
         engine.note_on(60, 100, &params);
         assert!(engine.active);
@@ -190,7 +226,7 @@ mod tests {
     #[test]
     fn test_render_block_silence_when_inactive() {
         let mut engine = SubtractiveEngine::new(44100.0);
-        let params = VoiceParams::default();
+        let params = create_voice_params(create_test_patch(Waveform::Sine));
         let mut output = [0.0f32; 1024]; // 512 stereo frames
 
         engine.render_block(&mut output, &params, 512);
@@ -202,8 +238,7 @@ mod tests {
     #[test]
     fn test_render_block_produces_signal() {
         let mut engine = SubtractiveEngine::new(44100.0);
-        let mut params = VoiceParams::default();
-        params.element = ElementConfig::default_hydrogen(); // Sine wave
+        let mut params = create_voice_params(create_test_patch(Waveform::Sine));
         params.master_gain = 1.0;
         let mut output = [0.0f32; 1024];
 
@@ -216,38 +251,36 @@ mod tests {
     }
 
     #[test]
-    fn test_waveform_from_element_config() {
+    fn test_waveform_from_patch() {
         let mut engine = SubtractiveEngine::new(44100.0);
-        let mut params = VoiceParams::default();
 
         // Hydrogen = Sine
-        params.element = ElementConfig::default_hydrogen();
+        let params = create_voice_params(create_test_patch(Waveform::Sine));
         engine.update_params(&params);
         // Can't easily test private oscillator state, but no panic
 
         // Carbon = Saw
-        params.element = ElementConfig::default_carbon();
+        let params = create_voice_params(create_test_patch(Waveform::Saw));
         engine.update_params(&params);
     }
 
     #[test]
     fn test_different_elements_produce_different_timbres() {
         let mut engine = SubtractiveEngine::new(44100.0);
-        let mut params = VoiceParams::default();
+        let mut params = create_voice_params(create_test_patch(Waveform::Sine));
         params.master_gain = 1.0;
         let mut output = [0.0f32; 1024];
 
         // Hydrogen (Sine)
-        params.element = ElementConfig::default_hydrogen();
         engine.note_on(69, 127, &params);
         engine.render_block(&mut output, &params, 512);
         let rms_h = (output.iter().map(|x| x * x).sum::<f32>() / output.len() as f32).sqrt();
 
         // Carbon (Saw) - reset engine
         let mut engine2 = SubtractiveEngine::new(44100.0);
-        params.element = ElementConfig::default_carbon();
-        engine2.note_on(69, 127, &params);
-        engine2.render_block(&mut output, &params, 512);
+        let params2 = create_voice_params(create_test_patch(Waveform::Saw));
+        engine2.note_on(69, 127, &params2);
+        engine2.render_block(&mut output, &params2, 512);
         let rms_c = (output.iter().map(|x| x * x).sum::<f32>() / output.len() as f32).sqrt();
 
         // Both should produce signal
