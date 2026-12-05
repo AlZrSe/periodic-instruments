@@ -1,23 +1,28 @@
 //! Plugin UI module — periodic-table view, preset browser, macro knobs
 //!
-//! This module contains the UI state types for future iced-based GUI implementation.
-//! Currently provides minimal types for the editor.
+//! This module contains the UI state types for the iced-based plugin GUI.
 
+pub mod periodic_table;
+
+use crate::ui::periodic_table::{PeriodicTableMessage, PeriodicTableView};
+use iced::widget::{container, text, Column};
 use iced::{Element, Length, Sandbox, Theme};
 
 /// Main editor state for the plugin UI
 #[derive(Default)]
 pub struct EditorState {
-    // Will hold UI state: current element, parameter values, etc.
+    periodic_table: PeriodicTableView,
 }
 
 /// Messages the UI can send
 #[derive(Debug, Clone)]
 pub enum EditorMessage {
-    // Parameter changes, element selection, etc.
+    PeriodicTable(PeriodicTableMessage),
+    /// No-op message used for wiring/placeholder events.
+    None,
 }
 
-/// Minimal editor view — empty for now, will be expanded in later tasks
+/// Plugin editor view backed by the periodic table.
 impl Sandbox for EditorState {
     type Message = EditorMessage;
 
@@ -29,25 +34,24 @@ impl Sandbox for EditorState {
         "Periodic Instruments".to_string()
     }
 
-    fn update(&mut self, _message: EditorMessage) {
-        // Handle UI messages
+    fn update(&mut self, message: EditorMessage) {
+        match message {
+            EditorMessage::PeriodicTable(msg) => self.periodic_table.update(msg),
+            EditorMessage::None => {}
+        }
     }
 
     fn view(&self) -> Element<'_, EditorMessage> {
-        use iced::widget::{container, text, Column};
+        let content = Column::new()
+            .spacing(8)
+            .push(text("Periodic Instruments").size(24))
+            .push(self.periodic_table.view().map(EditorMessage::PeriodicTable));
 
-        container(
-            Column::new()
-                .push(text("Periodic Instruments").size(32))
-                .push(text("Version 0.1.0").size(16))
-                .push(text("Foundation Build — UI coming soon").size(14))
-                .spacing(16),
-        )
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .center_x()
-        .center_y()
-        .into()
+        container(content)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(8)
+            .into()
     }
 
     fn theme(&self) -> Theme {

@@ -14,6 +14,14 @@ help:
 build:
 	cargo build --release
 
+# Build release and package VST3 bundle folder
+bundle: build
+	@echo "Packaging VST3 bundle..."
+	@mkdir -p "target/release/Periodic Instruments.vst3/Contents/x86_64-win"
+	@cp -f target/release/periodic_instruments.dll "target/release/Periodic Instruments.vst3/Contents/x86_64-win/Periodic Instruments.vst3"
+	@cp -f target/release/periodic_instruments.dll "target/release/Periodic Instruments.vst3/Contents/x86_64-win/Periodic Instruments.dll"
+	@echo "VST3 bundle ready: target/release/Periodic Instruments.vst3/"
+
 # Build with debug symbols
 build-debug:
 	cargo build --profile release-with-debug
