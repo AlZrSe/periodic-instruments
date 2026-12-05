@@ -121,53 +121,68 @@ fn get_parameter_value(param_id: i32) -> f32 {
 // Rust implementation of the callback interface
 pub struct RustCallbackImpl {
     pub params: std::sync::Arc<crate::plugin::parameters::PeriodicInstrumentsParams>,
-    pub param_sender: crossbeam_channel::Sender<(i32, f32)>,
+    pub param_values: std::sync::Arc<crate::plugin::parameters::ParameterValues>,
+    pub param_sender: crossbeam_channel::Sender<crate::plugin::processor::ParamEvent>,
 }
 
 impl RustCallbacks for RustCallbackImpl {
     fn on_parameter_change(&self, param_id: i32, normalized_value: f32) {
-        let _ = self.param_sender.send((param_id, normalized_value));
+        // Update ParameterValues (thread-safe atomic storage for audio thread)
+        self.param_values.set_parameter(param_id as usize, normalized_value);
         
-        // Also update the actual parameter using nice-plug API
-        // Use the ParameterValues struct for thread-safe parameter updates
-        // The processor will sync these values
-        match param_id {
-            PARAM_MASTER_GAIN => {
-                // Convert normalized 0-1 to linear 0-2
-                let linear_gain = normalized_value.clamp(0.0, 1.0) * 2.0;
-                // Store in ParameterValues via processor
-            }
-            PARAM_ELEMENT_SELECTOR => {
-                // Convert normalized 0-1 to atomic number 1-94
-                let atomic_number = (normalized_value.clamp(0.0, 1.0) * 93.0).round() as u8 + 1;
-                // Store in ParameterValues via processor
-            }
-            PARAM_MASS => {
-                // Store in ParameterValues via processor
-            }
-            PARAM_REACTIVITY => {
-                // Store in ParameterValues via processor
-            }
-            PARAM_STATE => {
-                // Store in ParameterValues via processor
-            }
-            PARAM_RADIANCE => {
-                // Store in ParameterValues via processor
-            }
-            _ => {}
-        }
+        // Send ParamEvent to processor for change detection and smoothing
+        let event = match param_id {
+            PARAM_MASTER_GAIN => crate::plugin::processor::ParamEvent::ParameterChanged {
+                index: 0,
+                value: normalized_value,
+            },
+            PARAM_ELEMENT_SELECTOR => crate::plugin::processor::ParamEvent::ElementChanged {
+                old: self.param_values.element_id(),
+                new: ((normalized_value.clamp(0.0, 1.0) * 93.0).round() as u8 + 1).clamp(1, 94),
+            },
+            PARAM_MASS => crate::plugin::processor::ParamEvent::ParameterChanged {
+                index: 2,
+                value: normalized_value,
+            },
+            PARAM_REACTIVITY => crate::plugin::processor::ParamEvent::ParameterChanged {
+                index: 3,
+                value: normalized_value,
+            },
+            PARAM_STATE => crate::plugin::processor::ParamEvent::ParameterChanged {
+                index: 4,
+                value: normalized_value,
+            },
+            PARAM_RADIANCE => crate::plugin::processor::ParamEvent::ParameterChanged {
+                index: 5,
+                value: normalized_value,
+            },
+            _ => return,
+        };
+        
+        let _ = self.param_sender.try_send(event);
     }
     
-    fn on_parameter_begin_edit(&self, _param_id: i32) {
+    fn on_parameter_begin_edit(&self, param_id: i32) {
         // Host automation begin edit - handled by editor
+        // Could send a begin-edit event if needed
+        let _ = param_id;
     }
     
-    fn on_parameter_end_edit(&self, _param_id: i32) {
+    fn on_parameter_end_edit(&self, param_id: i32) {
         // Host automation end edit - handled by editor
+        let _ = param_id;
     }
     
     fn on_element_selected(&self, atomic_number: u8) {
-        // Element selection changed - will be synced via processor
+        // Element selection changed - update ParameterValues
+        self.param_values.set_element_selector(atomic_number);
+        
+        // Send element change event to processor
+        let event = crate::plugin::processor::ParamEvent::ElementChanged {
+            old: self.param_values.element_id(),
+            new: atomic_number,
+        };
+        let _ = self.param_sender.try_send(event);
     }
     
     fn on_screen_changed(&self, screen_id: i32) {
@@ -189,11 +204,15 @@ impl RustCallbacks for RustCallbackImpl {
 }
 
 // Initialize the C++ editor with Rust callbacks
-pub fn init_vstgui_editor(params: std::sync::Arc<crate::plugin::parameters::PeriodicInstrumentsParams>) {
-    let (tx, _rx) = crossbeam_channel::unbounded();
+pub fn init_vstgui_editor(
+    params: std::sync::Arc<crate::plugin::parameters::PeriodicInstrumentsParams>,
+    param_values: std::sync::Arc<crate::plugin::parameters::ParameterValues>,
+    param_sender: crossbeam_channel::Sender<crate::plugin::processor::ParamEvent>,
+) {
     let interface = Box::new(RustCallbackImpl {
         params,
-        param_sender: tx,
+        param_values,
+        param_sender,
     });
     
     unsafe {

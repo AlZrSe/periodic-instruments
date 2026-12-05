@@ -22,6 +22,7 @@ use nice_plug::editor::dpi::PhysicalSize;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
+use crossbeam_channel::Sender;
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -39,18 +40,31 @@ pub const PLUGIN_CLASS_ID: [u8; 16] = [
 ];
 
 /// Plugin struct
-#[derive(Default)]
 pub struct PeriodicInstrumentsPlugin {
     params: Arc<crate::plugin::parameters::PeriodicInstrumentsParams>,
+    param_values: Arc<crate::plugin::parameters::ParameterValues>,
+    param_sender: Sender<crate::plugin::processor::ParamEvent>,
     processor: Option<PeriodicInstrumentsProcessor>,
     // Store host params for processor access
     host_params: Option<Arc<crate::plugin::parameters::PeriodicInstrumentsParams>>,
 }
 
+impl Default for PeriodicInstrumentsPlugin {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PeriodicInstrumentsPlugin {
     pub fn new() -> Self {
+        let params = Arc::new(crate::plugin::parameters::PeriodicInstrumentsParams::default());
+        let param_values = crate::plugin::parameters::ParameterValues::new();
+        let (param_sender, _param_receiver) = crossbeam_channel::bounded(32);
+        
         Self {
-            params: Arc::new(crate::plugin::parameters::PeriodicInstrumentsParams::default()),
+            params,
+            param_values,
+            param_sender,
             processor: None,
             host_params: None,
         }
@@ -81,7 +95,11 @@ impl Plugin for PeriodicInstrumentsPlugin {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        Some(VstguiEditor::new(self.params.clone()))
+        Some(VstguiEditor::new(
+            self.params.clone(),
+            self.param_values.clone(),
+            self.param_sender.clone(),
+        ))
     }
 
     fn activate(
@@ -96,15 +114,14 @@ impl Plugin for PeriodicInstrumentsPlugin {
         // Store host params for processor access
         self.host_params = Some(self.params.clone());
 
-        // Create processor with sample rate, block size, and host params
+        // Create processor with sample rate, block size, host params, and shared parameter values/sender
         let processor = PeriodicInstrumentsProcessor::new(
             sample_rate,
             max_block_size,
             self.host_params.clone().unwrap(),
+            self.param_values.clone(),
+            self.param_sender.clone(),
         );
-
-        // The parameter sender is already part of the processor
-        // No global sender needed
 
         self.processor = Some(processor);
         true

@@ -100,6 +100,7 @@ private:
     void drawElementSymbol(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, const ElementData& element, bool selected);
     void drawAtomicNumber(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, uint8_t atomicNumber, bool selected);
     void drawFBlockLabels(VSTGUI::CDrawContext* context);
+    void drawHydrogenDualModeIndicator(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, bool selected);
     
     // Layout calculations
     struct LayoutMetrics {

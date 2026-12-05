@@ -423,6 +423,40 @@ void PeriodicTableView::drawCell(VSTGUI::CDrawContext* context, const VSTGUI::CR
     
     // Draw atomic number
     drawAtomicNumber(context, rect, element.atomicNumber, selected);
+    
+    // Draw Hydrogen dual-mode indicator (alkali/halogen toggle)
+    if (element.atomicNumber == 1) {
+        drawHydrogenDualModeIndicator(context, rect, selected);
+    }
+}
+
+void PeriodicTableView::drawHydrogenDualModeIndicator(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, bool selected) {
+    // Small indicator in bottom-right corner: "A/H" for Alkali/Halogen
+    VSTGUI::CColor indicatorColor = selected ? VSTGUI::CColor(0x1E, 0x1E, 0x1E, 0xFF) : VSTGUI::CColor(0xFF, 0xD7, 0x00, 0xFF); // Gold for visibility
+    VSTGUI::CColor bgColor = selected ? VSTGUI::CColor(0xFF, 0xD7, 0x00, 0xCC) : VSTGUI::CColor(0x1E, 0x1E, 0x1E, 0xCC); // Gold bg or dark bg
+    
+    int indicatorSize = 14;
+    VSTGUI::CRect indicatorRect(
+        rect.right - indicatorSize - 2,
+        rect.bottom - indicatorSize - 2,
+        rect.right - 2,
+        rect.bottom - 2
+    );
+    
+    // Draw background circle
+    context->setFillColor(bgColor);
+    context->fillEllipse(indicatorRect);
+    
+    // Draw border
+    context->setFrameColor(indicatorColor);
+    context->setLineWidth(1);
+    context->drawEllipse(indicatorRect);
+    
+    // Draw "A/H" text
+    context->setFont(numberFont.get());
+    context->setFontColor(indicatorColor);
+    VSTGUI::CString ahText("A/H");
+    context->drawString(ahText, indicatorRect, VSTGUI::kCenterText);
 }
 
 void PeriodicTableView::drawElementSymbol(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, const ElementData& element, bool selected) {

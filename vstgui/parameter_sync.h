@@ -16,10 +16,11 @@
 
 namespace PeriodicInstruments {
 
-// Parameter IDs (must match Rust side)
+// Parameter IDs (must match Rust side - PeriodicInstrumentsParams)
+// 0: Master Gain, 1: Element Selector, 2: Mass, 3: Reactivity, 4: State, 5: Radiance
 enum ParameterID : int32_t {
-    kParamElementSelector = 0,
-    kParamMasterGain      = 1,
+    kParamMasterGain      = 0,
+    kParamElementSelector = 1,
     kParamMass            = 2,
     kParamReactivity      = 3,
     kParamState           = 4,

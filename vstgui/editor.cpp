@@ -254,10 +254,19 @@ bool PeriodicInstrumentsEditor::onKeyUp(VSTGUI::VstKeyCode& keyCode) {
 }
 
 void PeriodicInstrumentsEditor::valueChanged(VSTGUI::CControl* pControl) {
-    int32_t paramID = pControl->getTag();
-    if (paramID >= 0 && paramID < kNumParameters) {
+    int32_t tag = pControl->getTag();
+    
+    // Handle nav bar buttons (tags 3000-3003)
+    if (tag >= 3000 && tag < 3000 + kNumScreens) {
+        ScreenID screenID = static_cast<ScreenID>(tag - 3000);
+        showScreen(screenID);
+        return;
+    }
+    
+    // Handle parameter knobs (tags 0-5)
+    if (tag >= 0 && tag < kNumParameters) {
         float value = pControl->getValue();
-        on_parameter_change(paramID, value);
+        on_parameter_change(tag, value);
     }
 }
 

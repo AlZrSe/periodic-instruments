@@ -94,17 +94,18 @@ pub struct PeriodicInstrumentsProcessor {
 }
 
 impl PeriodicInstrumentsProcessor {
-    /// Create new processor instance
+    /// Create new processor instance with shared parameter values and sender
     pub fn new(
         sample_rate: f32,
         _max_block_size: u32,
         host_params: Arc<crate::plugin::parameters::PeriodicInstrumentsParams>,
+        param_values: Arc<crate::plugin::parameters::ParameterValues>,
+        param_sender: Sender<ParamEvent>,
     ) -> Self {
-        let parameters = crate::plugin::parameters::ParameterValues::new();
-        let (param_sender, param_receiver) = bounded(PARAM_QUEUE_CAPACITY);
+        let (_, param_receiver) = bounded(PARAM_QUEUE_CAPACITY);
 
         let mut processor = Self {
-            parameters,
+            parameters: param_values,
             host_params,
             voice_manager: VoiceManager::with_sample_rate(sample_rate),
             midi_events: [MidiEvent::note_off(0, 0); 256], // Initialize with dummy events

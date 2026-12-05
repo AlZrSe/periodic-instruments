@@ -4,6 +4,8 @@
 //! editor that works on Windows, macOS, and Linux.
 
 use crate::plugin::parameters::PeriodicInstrumentsParams;
+use crate::plugin::parameters::ParameterValues;
+use crate::plugin::processor::ParamEvent;
 use crate::plugin::ffi;
 use crate::ui::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
 use nice_plug::context::gui::GuiContext;
@@ -11,6 +13,7 @@ use nice_plug::editor::{EditorHandle, HostMethods, SpawnedEditor};
 use nice_plug::prelude::*;
 use raw_window_handle::{HasRawWindowHandle, RawWindowHandle};
 use std::sync::Arc;
+use crossbeam_channel::Sender;
 
 /// Handle to the spawned VSTGUI editor window
 pub struct VstguiEditorHandle;
@@ -97,13 +100,23 @@ impl EditorHandle for VstguiEditorHandle {
 /// VSTGUI Editor wrapper for nice-plug
 pub struct VstguiEditor {
     params: Arc<PeriodicInstrumentsParams>,
+    param_values: Arc<ParameterValues>,
+    param_sender: Sender<ParamEvent>,
 }
 
 impl VstguiEditor {
-    pub fn new(params: Arc<PeriodicInstrumentsParams>) -> Self {
+    pub fn new(
+        params: Arc<PeriodicInstrumentsParams>,
+        param_values: Arc<ParameterValues>,
+        param_sender: Sender<ParamEvent>,
+    ) -> Self {
         // Initialize the FFI bridge with Rust callbacks
-        ffi::init_vstgui_editor(params.clone());
-        Self { params }
+        ffi::init_vstgui_editor(params.clone(), param_values.clone(), param_sender.clone());
+        Self { 
+            params,
+            param_values,
+            param_sender,
+        }
     }
 }
 
