@@ -123,18 +123,30 @@ impl Editor for PeriodicInstrumentsEditor {
 
         #[cfg(target_os = "windows")]
         {
-            if let Some(ParentWindowHandle::Win32Hwnd(hwnd)) = parent {
-                let hwnd_val = hwnd.get();
-                match editor_win32::Win32EditorWindow::create(
-                    hwnd_val,
-                    DEFAULT_WIDTH as i32,
-                    DEFAULT_HEIGHT as i32,
-                ) {
-                    Ok(w) => win32 = Some(w),
-                    Err(e) => eprintln!("Periodic Instruments editor failed to create Win32 window: {e}"),
+            let log = |msg: String| {
+                use std::io::Write;
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("periodic-instruments-editor.log")) {
+                    let _ = writeln!(f, "{msg}");
                 }
-            } else {
-                eprintln!("Periodic Instruments editor: no Win32 parent HWND provided; editor will be empty.");
+            };
+            match &parent {
+                Some(ParentWindowHandle::Win32Hwnd(hwnd)) => {
+                    let hwnd_val = hwnd.get();
+                    log(format!("spawn: got Win32 parent hwnd={hwnd_val}"));
+                    match editor_win32::Win32EditorWindow::create(
+                        hwnd_val,
+                        DEFAULT_WIDTH as i32,
+                        DEFAULT_HEIGHT as i32,
+                    ) {
+                        Ok(w) => {
+                            log(format!("spawn: created child hwnd={}", w.hwnd()));
+                            win32 = Some(w);
+                        }
+                        Err(e) => log(format!("spawn: CreateWindow failed: {e}")),
+                    }
+                }
+                Some(_) => log("spawn: parent provided but not Win32Hwnd".to_string()),
+                None => log("spawn: parent=None".to_string()),
             }
         }
 
