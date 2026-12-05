@@ -5,11 +5,11 @@
 //! - fm: 2-operator FM synthesis
 //! - stubs: Wavetable, Granular, Physical Modeling (silence stubs for MVP)
 
-pub mod subtractive;
 pub mod fm;
 pub mod stubs;
+pub mod subtractive;
 
 // Re-export for convenience
-pub use subtractive::SubtractiveEngine;
 pub use fm::FMEngine;
-pub use stubs::{WavetableEngine, GranularEngine, PhysicalModelingEngine};
+pub use stubs::{GranularEngine, PhysicalModelingEngine, WavetableEngine};
+pub use subtractive::SubtractiveEngine;

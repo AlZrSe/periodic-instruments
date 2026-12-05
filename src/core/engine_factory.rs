@@ -1,11 +1,11 @@
 //! Engine Factory — maps ElementCategory to EngineKind and creates engine instances.
 
-use crate::core::engine::{EngineKind, VoiceEngine, PatchError};
+use crate::core::engine::{EngineKind, PatchError, VoiceEngine};
 use crate::core::patch::Patch;
-use crate::elements::factory::{ElementCategory, get_element_category};
-use crate::engines::subtractive::SubtractiveEngine;
+use crate::elements::factory::{get_element_category, ElementCategory};
 use crate::engines::fm::FMEngine;
-use crate::engines::stubs::{WavetableEngine, GranularEngine, PhysicalModelingEngine};
+use crate::engines::stubs::{GranularEngine, PhysicalModelingEngine, WavetableEngine};
+use crate::engines::subtractive::SubtractiveEngine;
 
 /// Map ElementCategory to EngineKind for MVP.
 /// Per docs/elements.md group families.
@@ -39,9 +39,7 @@ pub fn create_engine(
     patch: Option<&Patch>,
 ) -> Box<dyn VoiceEngine> {
     // Patch override: if patch specifies a different engine kind, use that
-    let effective_kind = patch
-        .and_then(|p| p.engine_kind)
-        .unwrap_or(kind);
+    let effective_kind = patch.and_then(|p| p.engine_kind).unwrap_or(kind);
 
     match effective_kind {
         EngineKind::Subtractive => Box::new(SubtractiveEngine::new(sample_rate)),
@@ -69,16 +67,46 @@ mod tests {
 
     #[test]
     fn test_engine_for_category_all() {
-        assert_eq!(engine_for_category(ElementCategory::AlkaliMetal), EngineKind::Subtractive);
-        assert_eq!(engine_for_category(ElementCategory::AlkalineEarthMetal), EngineKind::Subtractive);
-        assert_eq!(engine_for_category(ElementCategory::TransitionMetal), EngineKind::Subtractive);
-        assert_eq!(engine_for_category(ElementCategory::PostTransitionMetal), EngineKind::Subtractive);
-        assert_eq!(engine_for_category(ElementCategory::Metalloid), EngineKind::FM);
-        assert_eq!(engine_for_category(ElementCategory::Nonmetal), EngineKind::Subtractive);
-        assert_eq!(engine_for_category(ElementCategory::Halogen), EngineKind::Subtractive);
-        assert_eq!(engine_for_category(ElementCategory::NobleGas), EngineKind::Subtractive);
-        assert_eq!(engine_for_category(ElementCategory::Lanthanide), EngineKind::FM);
-        assert_eq!(engine_for_category(ElementCategory::Actinide), EngineKind::Granular);
+        assert_eq!(
+            engine_for_category(ElementCategory::AlkaliMetal),
+            EngineKind::Subtractive
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::AlkalineEarthMetal),
+            EngineKind::Subtractive
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::TransitionMetal),
+            EngineKind::Subtractive
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::PostTransitionMetal),
+            EngineKind::Subtractive
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::Metalloid),
+            EngineKind::FM
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::Nonmetal),
+            EngineKind::Subtractive
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::Halogen),
+            EngineKind::Subtractive
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::NobleGas),
+            EngineKind::Subtractive
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::Lanthanide),
+            EngineKind::FM
+        );
+        assert_eq!(
+            engine_for_category(ElementCategory::Actinide),
+            EngineKind::Granular
+        );
     }
 
     #[test]

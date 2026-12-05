@@ -15,6 +15,8 @@ pub struct CategoryColors;
 impl CategoryColors {
     /// Background color for the periodic table
     pub const BACKGROUND: Color = color!(0x1e, 0x1e, 0x1e); // #1e1e1e
+    /// Panel background for control panels
+    pub const PANEL_BACKGROUND: Color = color!(0x24, 0x24, 0x28); // #242428
 
     /// Semantic colors
     pub const SELECTION_ACCENT: Color = color!(0x00, 0x7a, 0xcc); // Bright blue for selection
@@ -24,7 +26,9 @@ impl CategoryColors {
     pub const DISABLED: Color = color!(0x66, 0x66, 0x66);
     pub const TEXT_PRIMARY: Color = color!(0xe0, 0xe0, 0xe0);
     pub const TEXT_SECONDARY: Color = color!(0x90, 0x90, 0x90);
+    pub const TEXT_MUTED: Color = color!(0x70, 0x70, 0x78);
     pub const TEXT_ON_DARK: Color = color!(0xff, 0xff, 0xff);
+    pub const BORDER: Color = color!(0x3a, 0x3a, 0x3a);
     pub const BORDER_DEFAULT: Color = color!(0x3a, 0x3a, 0x3a);
     pub const BORDER_LIGHT: Color = color!(0x4a, 0x4a, 0x4a);
 
