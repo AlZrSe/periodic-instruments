@@ -38,10 +38,18 @@ const COLOR_WINDOW: u32 = 5;
 
 #[repr(C)]
 #[derive(Copy, Clone)]
-struct RECT { left: i32, top: i32, right: i32, bottom: i32 }
+struct RECT {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
 #[repr(C)]
 #[derive(Copy, Clone)]
-struct POINT { x: i32, y: i32 }
+struct POINT {
+    x: i32,
+    y: i32,
+}
 #[repr(C)]
 struct PAINTSTRUCT {
     hdc: HDC,
@@ -68,12 +76,33 @@ struct WNDCLASSEXW {
 }
 #[repr(C)]
 #[derive(Copy, Clone)]
-struct MSG { hwnd: HWND, message: UINT, w_param: WPARAM, l_param: LPARAM, time: DWORD, pt: POINT, l_private: DWORD }
+struct MSG {
+    hwnd: HWND,
+    message: UINT,
+    w_param: WPARAM,
+    l_param: LPARAM,
+    time: DWORD,
+    pt: POINT,
+    l_private: DWORD,
+}
 
 #[link(name = "user32")]
 extern "system" {
     fn RegisterClassExW(wc: *const WNDCLASSEXW) -> ATOM;
-    fn CreateWindowExW(ex_style: DWORD, class_name: *const u16, window_name: *const u16, style: DWORD, x: i32, y: i32, w: i32, h: i32, parent: HWND, menu: isize, inst: HINSTANCE, param: *mut std::ffi::c_void) -> HWND;
+    fn CreateWindowExW(
+        ex_style: DWORD,
+        class_name: *const u16,
+        window_name: *const u16,
+        style: DWORD,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        parent: HWND,
+        menu: isize,
+        inst: HINSTANCE,
+        param: *mut std::ffi::c_void,
+    ) -> HWND;
     fn DefWindowProcW(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPARAM) -> LRESULT;
     fn ShowWindow(hwnd: HWND, cmd: i32) -> BOOL;
     fn DestroyWindow(hwnd: HWND) -> BOOL;
@@ -99,7 +128,10 @@ extern "system" {
 
 fn to_wide(s: &str) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
-    std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    std::ffi::OsStr::new(s)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
 }
 
 fn rgb(r: u8, g: u8, b: u8) -> u32 {
@@ -186,14 +218,25 @@ impl Win32EditorWindow {
         }
     }
 
-    pub fn hwnd(&self) -> HWND { self.hwnd }
+    pub fn hwnd(&self) -> HWND {
+        self.hwnd
+    }
 
     pub fn destroy(&self) {
-        unsafe { if self.hwnd != 0 { DestroyWindow(self.hwnd); } }
+        unsafe {
+            if self.hwnd != 0 {
+                DestroyWindow(self.hwnd);
+            }
+        }
     }
 }
 
-unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn wnd_proc(
+    hwnd: HWND,
+    msg: UINT,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
     match msg {
         0x0001 /* WM_CREATE */ => {
             // lparam points to CREATESTRUCTW; lpCreateParams is at offset of last field.
@@ -264,28 +307,49 @@ fn hit_test(x: i32, y: i32, w: i32, h: i32) -> Option<u8> {
     // main table
     for z in 1u8..=94 {
         let pos = PeriodicTableLayout::calculate_position(z);
-        if pos.is_fblock { continue; }
+        if pos.is_fblock {
+            continue;
+        }
         let col = (pos.group - 1) as i32;
         let row = (pos.period - 1) as i32;
         let rect = cell_rect(layout.left, layout.top, layout.cell, col, row);
-        if contains(rect, x, y) { return Some(z); }
+        if contains(rect, x, y) {
+            return Some(z);
+        }
     }
     // f-block
     for z in 1u8..=94 {
         let pos = PeriodicTableLayout::calculate_position(z);
-        if !pos.is_fblock { continue; }
+        if !pos.is_fblock {
+            continue;
+        }
         let row = pos.fblock_row.unwrap_or(0) as i32;
         let col = pos.fblock_col.unwrap_or(0) as i32;
-        let rect = cell_rect(layout.left + 2 * layout.cell, layout.fblock_top, layout.cell, col, row);
-        if contains(rect, x, y) { return Some(z); }
+        let rect = cell_rect(
+            layout.left + 2 * layout.cell,
+            layout.fblock_top,
+            layout.cell,
+            col,
+            row,
+        );
+        if contains(rect, x, y) {
+            return Some(z);
+        }
     }
     None
 }
 
-fn contains(r: RECT, x: i32, y: i32) -> bool { x >= r.left && x < r.right && y >= r.top && y < r.bottom }
+fn contains(r: RECT, x: i32, y: i32) -> bool {
+    x >= r.left && x < r.right && y >= r.top && y < r.bottom
+}
 
 #[derive(Clone, Copy)]
-struct LayoutMetrics { left: i32, top: i32, cell: i32, fblock_top: i32 }
+struct LayoutMetrics {
+    left: i32,
+    top: i32,
+    cell: i32,
+    fblock_top: i32,
+}
 
 fn layout_metrics(w: i32, _h: i32) -> LayoutMetrics {
     let left = 10;
@@ -293,7 +357,12 @@ fn layout_metrics(w: i32, _h: i32) -> LayoutMetrics {
     let usable_w = (w - left - 10).max(180);
     let cell = (usable_w / 18).clamp(28, 64);
     let fblock_top = top + 7 * cell + 20;
-    LayoutMetrics { left, top, cell, fblock_top }
+    LayoutMetrics {
+        left,
+        top,
+        cell,
+        fblock_top,
+    }
 }
 
 fn cell_rect(left: i32, top: i32, cell: i32, col: i32, row: i32) -> RECT {
@@ -315,7 +384,11 @@ unsafe fn paint(hdc: HDC, rc: RECT, hwnd: HWND) {
     SetBkMode(hdc, TRANSPARENT);
 
     let state_ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut EditorState;
-    let selected = if state_ptr.is_null() { 1 } else { (*state_ptr).selected };
+    let selected = if state_ptr.is_null() {
+        1
+    } else {
+        (*state_ptr).selected
+    };
 
     let w = rc.right - rc.left;
     let h = rc.bottom - rc.top;
@@ -323,22 +396,46 @@ unsafe fn paint(hdc: HDC, rc: RECT, hwnd: HWND) {
 
     // header
     let title = to_wide("Periodic Instruments");
-    let mut title_rc = RECT { left: 10, top: 8, right: w - 10, bottom: 30 };
+    let mut title_rc = RECT {
+        left: 10,
+        top: 8,
+        right: w - 10,
+        bottom: 30,
+    };
     SetTextColor(hdc, rgb(240, 240, 240));
-    DrawTextW(hdc, title.as_ptr(), -1, &mut title_rc, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(
+        hdc,
+        title.as_ptr(),
+        -1,
+        &mut title_rc,
+        DT_LEFT | DT_SINGLELINE | DT_VCENTER,
+    );
 
     let sel_name = ElementRegistry::get(selected)
         .map(|s| format!("Selected: {} ({})  Z={}", s.name, s.symbol, s.atomic_number))
         .unwrap_or_else(|| format!("Selected: Z={}", selected));
     let sel = to_wide(&sel_name);
-    let mut sel_rc = RECT { left: 10, top: 30, right: w - 10, bottom: 50 };
+    let mut sel_rc = RECT {
+        left: 10,
+        top: 30,
+        right: w - 10,
+        bottom: 50,
+    };
     SetTextColor(hdc, rgb(200, 200, 210));
-    DrawTextW(hdc, sel.as_ptr(), -1, &mut sel_rc, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(
+        hdc,
+        sel.as_ptr(),
+        -1,
+        &mut sel_rc,
+        DT_LEFT | DT_SINGLELINE | DT_VCENTER,
+    );
 
     // main table
     for z in 1u8..=94 {
         let pos = PeriodicTableLayout::calculate_position(z);
-        if pos.is_fblock { continue; }
+        if pos.is_fblock {
+            continue;
+        }
         let col = (pos.group - 1) as i32;
         let row = (pos.period - 1) as i32;
         let rect = cell_rect(layout.left, layout.top, layout.cell, col, row);
@@ -347,27 +444,68 @@ unsafe fn paint(hdc: HDC, rc: RECT, hwnd: HWND) {
 
     // f-block labels
     let lan = to_wide("Lanthanides");
-    let mut lan_rc = RECT { left: layout.left, top: layout.fblock_top, right: layout.left + 2*layout.cell - 4, bottom: layout.fblock_top + layout.cell };
+    let mut lan_rc = RECT {
+        left: layout.left,
+        top: layout.fblock_top,
+        right: layout.left + 2 * layout.cell - 4,
+        bottom: layout.fblock_top + layout.cell,
+    };
     SetTextColor(hdc, rgb(180, 180, 190));
-    DrawTextW(hdc, lan.as_ptr(), -1, &mut lan_rc, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(
+        hdc,
+        lan.as_ptr(),
+        -1,
+        &mut lan_rc,
+        DT_LEFT | DT_SINGLELINE | DT_VCENTER,
+    );
     let act = to_wide("Actinides");
-    let mut act_rc = RECT { left: layout.left, top: layout.fblock_top + layout.cell, right: layout.left + 2*layout.cell - 4, bottom: layout.fblock_top + 2*layout.cell };
-    DrawTextW(hdc, act.as_ptr(), -1, &mut act_rc, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    let mut act_rc = RECT {
+        left: layout.left,
+        top: layout.fblock_top + layout.cell,
+        right: layout.left + 2 * layout.cell - 4,
+        bottom: layout.fblock_top + 2 * layout.cell,
+    };
+    DrawTextW(
+        hdc,
+        act.as_ptr(),
+        -1,
+        &mut act_rc,
+        DT_LEFT | DT_SINGLELINE | DT_VCENTER,
+    );
 
     for z in 1u8..=94 {
         let pos = PeriodicTableLayout::calculate_position(z);
-        if !pos.is_fblock { continue; }
+        if !pos.is_fblock {
+            continue;
+        }
         let row = pos.fblock_row.unwrap_or(0) as i32;
         let col = pos.fblock_col.unwrap_or(0) as i32;
-        let rect = cell_rect(layout.left + 2 * layout.cell, layout.fblock_top, layout.cell, col, row);
+        let rect = cell_rect(
+            layout.left + 2 * layout.cell,
+            layout.fblock_top,
+            layout.cell,
+            col,
+            row,
+        );
         draw_cell(hdc, rect, z, z == selected);
     }
 
     // footer
     let footer = to_wide("Click an element to select it. (Embedded Win32 editor fallback)");
-    let mut footer_rc = RECT { left: 10, top: h - 28, right: w - 10, bottom: h - 6 };
+    let mut footer_rc = RECT {
+        left: 10,
+        top: h - 28,
+        right: w - 10,
+        bottom: h - 6,
+    };
     SetTextColor(hdc, rgb(150, 150, 160));
-    DrawTextW(hdc, footer.as_ptr(), -1, &mut footer_rc, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(
+        hdc,
+        footer.as_ptr(),
+        -1,
+        &mut footer_rc,
+        DT_LEFT | DT_SINGLELINE | DT_VCENTER,
+    );
 }
 
 unsafe fn draw_cell(hdc: HDC, rect: RECT, z: u8, selected: bool) {
@@ -381,7 +519,12 @@ unsafe fn draw_cell(hdc: HDC, rect: RECT, z: u8, selected: bool) {
     if selected {
         let border = CreateSolidBrush(rgb(30, 30, 30));
         // simple border by drawing smaller inner rect
-        let inner = RECT { left: rect.left + 2, top: rect.top + 2, right: rect.right - 2, bottom: rect.bottom - 2 };
+        let inner = RECT {
+            left: rect.left + 2,
+            top: rect.top + 2,
+            right: rect.right - 2,
+            bottom: rect.bottom - 2,
+        };
         let inner_brush = CreateSolidBrush(color);
         FillRect(hdc, &inner, inner_brush);
         DeleteObject(inner_brush);
@@ -390,14 +533,39 @@ unsafe fn draw_cell(hdc: HDC, rect: RECT, z: u8, selected: bool) {
 
     if let Some(spec) = ElementRegistry::get(z) {
         let mut sym_rc = rect;
-        SetTextColor(hdc, if selected { rgb(10, 10, 10) } else { rgb(15, 15, 18) });
+        SetTextColor(
+            hdc,
+            if selected {
+                rgb(10, 10, 10)
+            } else {
+                rgb(15, 15, 18)
+            },
+        );
         let sym = to_wide(spec.symbol);
-        DrawTextW(hdc, sym.as_ptr(), -1, &mut sym_rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        DrawTextW(
+            hdc,
+            sym.as_ptr(),
+            -1,
+            &mut sym_rc,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
 
         // atomic number small at top-left
-        let mut num_rc = RECT { left: rect.left + 3, top: rect.top + 1, right: rect.right - 2, bottom: rect.top + 14 };
+        let mut num_rc = RECT {
+            left: rect.left + 3,
+            top: rect.top + 1,
+            right: rect.right - 2,
+            bottom: rect.top + 14,
+        };
         let num = to_wide(&z.to_string());
-        SetTextColor(hdc, if selected { rgb(20, 20, 20) } else { rgb(25, 25, 30) });
+        SetTextColor(
+            hdc,
+            if selected {
+                rgb(20, 20, 20)
+            } else {
+                rgb(25, 25, 30)
+            },
+        );
         DrawTextW(hdc, num.as_ptr(), -1, &mut num_rc, DT_LEFT | DT_SINGLELINE);
     }
 }
