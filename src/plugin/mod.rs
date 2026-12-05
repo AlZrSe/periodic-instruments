@@ -155,47 +155,19 @@ impl Editor for PeriodicInstrumentsEditor {
 
     fn spawn(
         &self,
-        parent: Option<ParentWindowHandle>,
+        _parent: Option<ParentWindowHandle>,
         _wait_for_parent: bool,
         _fallback_scale_factor: Option<f64>,
         _gui_context: GuiContext,
         _host: Option<HostMethods>,
     ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
-        let send_parent = parent.map(to_send_parent);
-        let embedded = send_parent.is_some();
-
-        // Spawn the iced UI in its own thread so the host call returns immediately.
-        // When a parent HWND is provided (VST3 on Windows), embed the window as a child.
-        let thread = std::thread::Builder::new()
-            .name("periodic-instruments-ui".to_string())
-            .spawn(move || {
-                // NOTE: Embedding into the DAW parent HWND via winit/iced can be unreliable
-                // (event loop thread constraints, child-window behavior). For now open a
-                // visible top-level window so the UI is accessible.
-                let _ = send_parent;
-                let settings = iced::Settings {
-                    window: iced::window::Settings {
-                        size: iced::Size::new(DEFAULT_WIDTH as f32, DEFAULT_HEIGHT as f32),
-                        position: iced::window::Position::Default,
-                        visible: true,
-                        resizable: true,
-                        decorations: true,
-                        transparent: false,
-                        exit_on_close_request: true,
-                        ..iced::window::Settings::default()
-                    },
-                    ..iced::Settings::default()
-                };
-
-                if let Err(err) = <EditorState as iced::Sandbox>::run(settings) {
-                    eprintln!("Periodic Instruments UI failed to start: {err}");
-                }
-            })
-            .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?;
-
+        // SAFETY HOTFIX: do not create an iced/winit window inside the DAW process.
+        // winit event-loop initialization can crash some hosts (including FL Studio).
+        // Return a no-op editor handle so the plugin loads without crashing.
+        // TODO(#128): implement a host-embedded editor (Win32 child window / compatible UI backend).
         Ok(SpawnedEditor {
             handle: PeriodicInstrumentsEditorHandle { _thread: None },
-            window: Some(thread),
+            window: None,
         })
     }
 
