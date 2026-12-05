@@ -13,14 +13,15 @@ pub mod processor;
 pub use processor::PeriodicInstrumentsProcessor;
 
 use crate::core::voice_manager::MidiEvent;
+use crate::ui::{EditorState, DEFAULT_HEIGHT, DEFAULT_WIDTH};
 use nice_plug::context::gui::GuiContext;
 use nice_plug::editor::dpi::PhysicalSize;
-use nice_plug::editor::HostMethods;
-use nice_plug::editor::SpawnedEditor;
+use nice_plug::editor::{EditorHandle, HostMethods, SpawnedEditor};
 use nice_plug::prelude::ParentWindowHandle;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
+use std::thread::JoinHandle;
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -37,6 +38,65 @@ pub const PLUGIN_CLASS_ID: [u8; 16] = [
     0x72, 0x75, 0x6D, 0x65, // "rume"
 ];
 
+/// Handle to the spawned editor window thread.
+pub struct PeriodicInstrumentsEditorHandle {
+    _thread: Option<JoinHandle<()>>,
+}
+
+#[derive(Debug)]
+pub struct EditorWindowError(&'static str);
+
+impl std::fmt::Display for EditorWindowError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for EditorWindowError {}
+
+impl EditorHandle for PeriodicInstrumentsEditorHandle {
+    type Window = Option<JoinHandle<()>>;
+    type Error = EditorWindowError;
+
+    fn run_until_closed(window: Self::Window) -> Result<(), Self::Error> {
+        if let Some(thread) = window {
+            let _ = thread.join();
+        }
+        Ok(())
+    }
+
+    fn set_parent(
+        &self,
+        _parent: ParentWindowHandle,
+        _window: &Self::Window,
+    ) -> Result<(), Self::Error> {
+        // Standalone/top-level window for now; embedding not implemented.
+        Ok(())
+    }
+
+    fn show(&self, _window: &Self::Window) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn hide(&self, _window: &Self::Window) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn set_size(
+        &self,
+        _new_size: PhysicalSize<u32>,
+        _window: &Self::Window,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn host_main_thread_callback(&self, _window: &Self::Window) {}
+
+    fn param_value_changed(&self, _id: &str, _normalized_value: f32) {}
+
+    fn param_modulation_changed(&self, _id: &str, _modulation_offset: f32) {}
+}
+
 /// Editor wrapper for nice-plug
 pub struct PeriodicInstrumentsEditor {
     #[expect(dead_code)]
@@ -50,7 +110,7 @@ impl PeriodicInstrumentsEditor {
 }
 
 impl Editor for PeriodicInstrumentsEditor {
-    type Handle = ();
+    type Handle = PeriodicInstrumentsEditorHandle;
 
     fn spawn(
         &self,
@@ -60,17 +120,36 @@ impl Editor for PeriodicInstrumentsEditor {
         _gui_context: GuiContext,
         _host: Option<HostMethods>,
     ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
-        // For now, return a dummy editor handle
-        // The actual UI implementation will be in Task 007
-        // SpawnedEditor is a struct with public fields
+        // Spawn the iced UI in its own thread so the host call returns immediately.
+        // NOTE: This currently opens a top-level window (not embedded in the DAW parent).
+        let thread = std::thread::Builder::new()
+            .name("periodic-instruments-ui".to_string())
+            .spawn(move || {
+                let settings = iced::Settings {
+                    window: iced::window::Settings {
+                        size: iced::Size::new(DEFAULT_WIDTH as f32, DEFAULT_HEIGHT as f32),
+                        visible: true,
+                        resizable: true,
+                        decorations: true,
+                        ..iced::window::Settings::default()
+                    },
+                    ..iced::Settings::default()
+                };
+
+                if let Err(err) = <EditorState as iced::Sandbox>::run(settings) {
+                    eprintln!("Periodic Instruments UI failed to start: {err}");
+                }
+            })
+            .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?;
+
         Ok(SpawnedEditor {
-            handle: (),
-            window: (), // Window type for () handle is also ()
+            handle: PeriodicInstrumentsEditorHandle { _thread: None },
+            window: Some(thread),
         })
     }
 
     fn size(&self) -> PhysicalSize<u32> {
-        PhysicalSize::new(1200, 800)
+        PhysicalSize::new(DEFAULT_WIDTH, DEFAULT_HEIGHT)
     }
 }
 
