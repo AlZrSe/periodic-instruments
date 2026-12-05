@@ -4,10 +4,10 @@
 //! - Plugin trait implementation
 //! - Parameter definitions (6 parameters)
 //! - Audio processing (allocation-free)
-//! - GUI editor via nice-plug editor() method
+//! - GUI editor via VSTGUI4 for cross-platform embedded windowing
 
-#[cfg(target_os = "windows")]
-mod editor_win32;
+pub mod editor_vstgui;
+pub mod ffi;
 pub mod parameters;
 pub mod processor;
 
@@ -15,11 +15,10 @@ pub mod processor;
 pub use processor::PeriodicInstrumentsProcessor;
 
 use crate::core::voice_manager::MidiEvent;
-use crate::ui::{EditorState, DEFAULT_HEIGHT, DEFAULT_WIDTH};
+use crate::ui::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
+use crate::plugin::editor_vstgui::VstguiEditor;
 use nice_plug::context::gui::GuiContext;
 use nice_plug::editor::dpi::PhysicalSize;
-use nice_plug::editor::{EditorHandle, HostMethods, SpawnedEditor};
-use nice_plug::prelude::ParentWindowHandle;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
@@ -38,134 +37,6 @@ pub const PLUGIN_CLASS_ID: [u8; 16] = [
     0x49, 0x6E, 0x73, 0x74, // "Inst"
     0x72, 0x75, 0x6D, 0x65, // "rume"
 ];
-
-/// Handle to the spawned editor window.
-pub struct PeriodicInstrumentsEditorHandle;
-
-#[derive(Debug)]
-pub struct EditorWindowError(String);
-
-impl std::fmt::Display for EditorWindowError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-impl std::error::Error for EditorWindowError {}
-
-pub struct EditorWindow {
-    #[cfg(target_os = "windows")]
-    win32: Option<editor_win32::Win32EditorWindow>,
-}
-
-impl EditorHandle for PeriodicInstrumentsEditorHandle {
-    type Window = EditorWindow;
-    type Error = EditorWindowError;
-
-    fn run_until_closed(_window: Self::Window) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn set_parent(
-        &self,
-        _parent: ParentWindowHandle,
-        _window: &Self::Window,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn show(&self, _window: &Self::Window) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn hide(&self, _window: &Self::Window) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn set_size(
-        &self,
-        _new_size: PhysicalSize<u32>,
-        _window: &Self::Window,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn host_main_thread_callback(&self, _window: &Self::Window) {}
-
-    fn param_value_changed(&self, _id: &str, _normalized_value: f32) {}
-    fn param_modulation_changed(&self, _id: &str, _modulation_offset: f32) {}
-}
-
-/// Editor wrapper for nice-plug
-pub struct PeriodicInstrumentsEditor {
-    #[expect(dead_code)]
-    params: Arc<crate::plugin::parameters::PeriodicInstrumentsParams>,
-}
-
-impl PeriodicInstrumentsEditor {
-    pub fn new(params: Arc<crate::plugin::parameters::PeriodicInstrumentsParams>) -> Self {
-        Self { params }
-    }
-}
-
-impl Editor for PeriodicInstrumentsEditor {
-    type Handle = PeriodicInstrumentsEditorHandle;
-
-    fn spawn(
-        &self,
-        parent: Option<ParentWindowHandle>,
-        _wait_for_parent: bool,
-        _fallback_scale_factor: Option<f64>,
-        _gui_context: GuiContext,
-        _host: Option<HostMethods>,
-    ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
-        #[cfg(target_os = "windows")]
-        let mut win32 = None;
-
-        #[cfg(target_os = "windows")]
-        {
-            let log = |msg: String| {
-                use std::io::Write;
-                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("periodic-instruments-editor.log")) {
-                    let _ = writeln!(f, "{msg}");
-                }
-            };
-            match &parent {
-                Some(ParentWindowHandle::Win32Hwnd(hwnd)) => {
-                    let hwnd_val = hwnd.get();
-                    log(format!("spawn: got Win32 parent hwnd={hwnd_val}"));
-                    match editor_win32::Win32EditorWindow::create(
-                        hwnd_val,
-                        DEFAULT_WIDTH as i32,
-                        DEFAULT_HEIGHT as i32,
-                    ) {
-                        Ok(w) => {
-                            log(format!("spawn: created child hwnd={}", w.hwnd()));
-                            win32 = Some(w);
-                        }
-                        Err(e) => log(format!("spawn: CreateWindow failed: {e}")),
-                    }
-                }
-                Some(_) => log("spawn: parent provided but not Win32Hwnd".to_string()),
-                None => log("spawn: parent=None".to_string()),
-            }
-        }
-
-        #[cfg(not(target_os = "windows"))]
-        let _ = parent;
-
-        Ok(SpawnedEditor {
-            handle: PeriodicInstrumentsEditorHandle,
-            #[cfg(target_os = "windows")]
-            window: EditorWindow { win32 },
-            #[cfg(not(target_os = "windows"))]
-            window: EditorWindow {},
-        })
-    }
-
-    fn size(&self) -> PhysicalSize<u32> {
-        PhysicalSize::new(DEFAULT_WIDTH, DEFAULT_HEIGHT)
-    }
-}
 
 /// Plugin struct
 #[derive(Default)]
@@ -201,7 +72,7 @@ impl Plugin for PeriodicInstrumentsPlugin {
     }];
     const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
     const MIDI_OUTPUT: MidiConfig = MidiConfig::None;
-    type Editor = PeriodicInstrumentsEditor;
+    type Editor = VstguiEditor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -210,7 +81,7 @@ impl Plugin for PeriodicInstrumentsPlugin {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        Some(PeriodicInstrumentsEditor::new(self.params.clone()))
+        Some(VstguiEditor::new(self.params.clone()))
     }
 
     fn activate(

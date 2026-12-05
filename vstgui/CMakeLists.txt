@@ -1,0 +1,99 @@
+# VSTGUI Editor CMake configuration
+# Builds the C++ editor code that wraps VSTGUI
+
+cmake_minimum_required(VERSION 3.20)
+project(PeriodicInstrumentsEditor LANGUAGES CXX)
+
+# Set C++ standard
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Build as static library
+set(BUILD_SHARED_LIBS OFF)
+
+# Platform-specific settings
+if(WIN32)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    add_compile_definitions(VSTGUI_WIN32_DPI_AWARE=1)
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+elseif(APPLE)
+    set(CMAKE_MACOSX_RPATH ON)
+endif()
+
+# Include VSTGUI headers
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${VSTGUI_SOURCE_DIR}/lib/vstgui4
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# Source files
+set(EDITOR_SOURCES
+    editor.cpp
+    periodic_table_view.cpp
+    knob_control.cpp
+    element_detail_view.cpp
+    preset_browser_view.cpp
+    settings_view.cpp
+    parameter_sync.cpp
+)
+
+# Headers
+set(EDITOR_HEADERS
+    editor.h
+    periodic_table_view.h
+    knob_control.h
+    element_detail_view.h
+    preset_browser_view.h
+    settings_view.h
+    parameter_sync.h
+)
+
+# Create static library
+add_library(periodic_instruments_editor STATIC ${EDITOR_SOURCES} ${EDITOR_HEADERS})
+
+# Link against VSTGUI
+target_link_libraries(periodic_instruments_editor PRIVATE
+    vstgui::vstgui
+    vstgui::vstgui_base
+)
+
+# Platform-specific libraries
+if(WIN32)
+    target_link_libraries(periodic_instruments_editor PRIVATE
+        user32
+        gdi32
+        ole32
+        oleaut32
+        uuid
+    )
+elseif(APPLE)
+    target_link_libraries(periodic_instruments_editor PRIVATE
+        "-framework Cocoa"
+        "-framework CoreGraphics"
+        "-framework QuartzCore"
+        "-framework Metal"
+        "-framework Foundation"
+    )
+elseif(UNIX)
+    target_link_libraries(periodic_instruments_editor PRIVATE
+        X11
+        Xext
+        dl
+        pthread
+    )
+endif()
+
+# Set output directory to be near the Rust build output
+set_target_properties(periodic_instruments_editor PROPERTIES
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/../../target/${CMAKE_CFG_INTDIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/../../target/${CMAKE_CFG_INTDIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/../../target/${CMAKE_CFG_INTDIR}"
+)
+
+# Install target (optional, for CI)
+install(TARGETS periodic_instruments_editor
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib
+    RUNTIME DESTINATION bin
+)

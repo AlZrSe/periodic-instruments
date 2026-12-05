@@ -1,0 +1,763 @@
+//
+// Periodic Table View Implementation
+//
+
+#include "periodic_table_view.h"
+#include <algorithm>
+#include <cmath>
+
+namespace PeriodicInstruments {
+
+// Element data array (indexed by atomic number 1-94)
+// Format: {atomicNumber, symbol, name, category}
+static const ElementData elementDataArray[95] = {
+    {0, "", "", ElementCategory::Nonmetal}, // 0: placeholder
+    {1, "H", "Hydrogen", ElementCategory::AlkaliMetal},      // 1
+    {2, "He", "Helium", ElementCategory::NobleGas},          // 2
+    {3, "Li", "Lithium", ElementCategory::AlkaliMetal},      // 3
+    {4, "Be", "Beryllium", ElementCategory::AlkalineEarthMetal}, // 4
+    {5, "B", "Boron", ElementCategory::Metalloid},           // 5
+    {6, "C", "Carbon", ElementCategory::Nonmetal},           // 6
+    {7, "N", "Nitrogen", ElementCategory::Nonmetal},         // 7
+    {8, "O", "Oxygen", ElementCategory::Nonmetal},           // 8
+    {9, "F", "Fluorine", ElementCategory::Halogen},          // 9
+    {10, "Ne", "Neon", ElementCategory::NobleGas},           // 10
+    {11, "Na", "Sodium", ElementCategory::AlkaliMetal},      // 11
+    {12, "Mg", "Magnesium", ElementCategory::AlkalineEarthMetal}, // 12
+    {13, "Al", "Aluminium", ElementCategory::PostTransitionMetal}, // 13
+    {14, "Si", "Silicon", ElementCategory::Metalloid},       // 14
+    {15, "P", "Phosphorus", ElementCategory::Nonmetal},      // 15
+    {16, "S", "Sulfur", ElementCategory::Nonmetal},          // 16
+    {17, "Cl", "Chlorine", ElementCategory::Halogen},        // 17
+    {18, "Ar", "Argon", ElementCategory::NobleGas},          // 18
+    {19, "K", "Potassium", ElementCategory::AlkaliMetal},    // 19
+    {20, "Ca", "Calcium", ElementCategory::AlkalineEarthMetal}, // 20
+    {21, "Sc", "Scandium", ElementCategory::TransitionMetal}, // 21
+    {22, "Ti", "Titanium", ElementCategory::TransitionMetal}, // 22
+    {23, "V", "Vanadium", ElementCategory::TransitionMetal}, // 23
+    {24, "Cr", "Chromium", ElementCategory::TransitionMetal}, // 24
+    {25, "Mn", "Manganese", ElementCategory::TransitionMetal}, // 25
+    {26, "Fe", "Iron", ElementCategory::TransitionMetal},    // 26
+    {27, "Co", "Cobalt", ElementCategory::TransitionMetal},  // 27
+    {28, "Ni", "Nickel", ElementCategory::TransitionMetal},  // 28
+    {29, "Cu", "Copper", ElementCategory::TransitionMetal},  // 29
+    {30, "Zn", "Zinc", ElementCategory::TransitionMetal},    // 30
+    {31, "Ga", "Gallium", ElementCategory::PostTransitionMetal}, // 31
+    {32, "Ge", "Germanium", ElementCategory::Metalloid},     // 32
+    {33, "As", "Arsenic", ElementCategory::Metalloid},       // 33
+    {34, "Se", "Selenium", ElementCategory::Nonmetal},       // 34
+    {35, "Br", "Bromine", ElementCategory::Halogen},         // 35
+    {36, "Kr", "Krypton", ElementCategory::NobleGas},        // 36
+    {37, "Rb", "Rubidium", ElementCategory::AlkaliMetal},    // 37
+    {38, "Sr", "Strontium", ElementCategory::AlkalineEarthMetal}, // 38
+    {39, "Y", "Yttrium", ElementCategory::TransitionMetal},  // 39
+    {40, "Zr", "Zirconium", ElementCategory::TransitionMetal}, // 40
+    {41, "Nb", "Niobium", ElementCategory::TransitionMetal}, // 41
+    {42, "Mo", "Molybdenum", ElementCategory::TransitionMetal}, // 42
+    {43, "Tc", "Technetium", ElementCategory::TransitionMetal}, // 43
+    {44, "Ru", "Ruthenium", ElementCategory::TransitionMetal}, // 44
+    {45, "Rh", "Rhodium", ElementCategory::TransitionMetal}, // 45
+    {46, "Pd", "Palladium", ElementCategory::TransitionMetal}, // 46
+    {47, "Ag", "Silver", ElementCategory::TransitionMetal},  // 47
+    {48, "Cd", "Cadmium", ElementCategory::TransitionMetal}, // 48
+    {49, "In", "Indium", ElementCategory::PostTransitionMetal}, // 49
+    {50, "Sn", "Tin", ElementCategory::PostTransitionMetal}, // 50
+    {51, "Sb", "Antimony", ElementCategory::Metalloid},      // 51
+    {52, "Te", "Tellurium", ElementCategory::Metalloid},     // 52
+    {53, "I", "Iodine", ElementCategory::Halogen},           // 53
+    {54, "Xe", "Xenon", ElementCategory::NobleGas},          // 54
+    {55, "Cs", "Cesium", ElementCategory::AlkaliMetal},      // 55
+    {56, "Ba", "Barium", ElementCategory::AlkalineEarthMetal}, // 56
+    {57, "La", "Lanthanum", ElementCategory::Lanthanide},    // 57
+    {58, "Ce", "Cerium", ElementCategory::Lanthanide},       // 58
+    {59, "Pr", "Praseodymium", ElementCategory::Lanthanide}, // 59
+    {60, "Nd", "Neodymium", ElementCategory::Lanthanide},    // 60
+    {61, "Pm", "Promethium", ElementCategory::Lanthanide},   // 61
+    {62, "Sm", "Samarium", ElementCategory::Lanthanide},     // 62
+    {63, "Eu", "Europium", ElementCategory::Lanthanide},     // 63
+    {64, "Gd", "Gadolinium", ElementCategory::Lanthanide},   // 64
+    {65, "Tb", "Terbium", ElementCategory::Lanthanide},      // 65
+    {66, "Dy", "Dysprosium", ElementCategory::Lanthanide},   // 66
+    {67, "Ho", "Holmium", ElementCategory::Lanthanide},      // 67
+    {68, "Er", "Erbium", ElementCategory::Lanthanide},       // 68
+    {69, "Tm", "Thulium", ElementCategory::Lanthanide},      // 69
+    {70, "Yb", "Ytterbium", ElementCategory::Lanthanide},    // 70
+    {71, "Lu", "Lutetium", ElementCategory::Lanthanide},     // 71
+    {72, "Hf", "Hafnium", ElementCategory::TransitionMetal}, // 72
+    {73, "Ta", "Tantalum", ElementCategory::TransitionMetal}, // 73
+    {74, "W", "Tungsten", ElementCategory::TransitionMetal}, // 74
+    {75, "Re", "Rhenium", ElementCategory::TransitionMetal}, // 75
+    {76, "Os", "Osmium", ElementCategory::TransitionMetal},  // 76
+    {77, "Ir", "Iridium", ElementCategory::TransitionMetal}, // 77
+    {78, "Pt", "Platinum", ElementCategory::TransitionMetal}, // 78
+    {79, "Au", "Gold", ElementCategory::TransitionMetal},    // 79
+    {80, "Hg", "Mercury", ElementCategory::TransitionMetal}, // 80
+    {81, "Tl", "Thallium", ElementCategory::PostTransitionMetal}, // 81
+    {82, "Pb", "Lead", ElementCategory::PostTransitionMetal}, // 82
+    {83, "Bi", "Bismuth", ElementCategory::PostTransitionMetal}, // 83
+    {84, "Po", "Polonium", ElementCategory::Metalloid},      // 84
+    {85, "At", "Astatine", ElementCategory::Halogen},        // 85
+    {86, "Rn", "Radon", ElementCategory::NobleGas},          // 86
+    {87, "Fr", "Francium", ElementCategory::AlkaliMetal},    // 87
+    {88, "Ra", "Radium", ElementCategory::AlkalineEarthMetal}, // 88
+    {89, "Ac", "Actinium", ElementCategory::Actinide},       // 89
+    {90, "Th", "Thorium", ElementCategory::Actinide},        // 90
+    {91, "Pa", "Protactinium", ElementCategory::Actinide},   // 91
+    {92, "U", "Uranium", ElementCategory::Actinide},         // 92
+    {93, "Np", "Neptunium", ElementCategory::Actinide},      // 93
+    {94, "Pu", "Plutonium", ElementCategory::Actinide},      // 94
+};
+
+PeriodicTableView::PeriodicTableView(const VSTGUI::CRect& size)
+    : VSTGUI::CView(size)
+    , backgroundColor(0x12, 0x12, 0x16, 0xFF)
+    , selectedBorderColor(0xFF, 0xFF, 0xFF, 0xFF)
+    , hoverColor(0xFF, 0xFF, 0xFF, 0x33)
+    , textColorNormal(0x0F, 0x0F, 0x12, 0xFF)
+    , textColorSelected(0xFF, 0xFF, 0xFF, 0xFF)
+    , focusColor(0x00, 0x7A, 0xCC, 0xFF) {
+    
+    setMouseEnabled(true);
+    setMouseableArea(size);
+    setWantFocus(true);
+    
+    // Create fonts
+    symbolFont = std::make_shared<VSTGUI::CFontDesc>("Arial", 16, VSTGUI::kBoldFace);
+    numberFont = std::make_shared<VSTGUI::CFontDesc>("Arial", 10);
+    labelFont = std::make_shared<VSTGUI::CFontDesc>("Arial", 12);
+    
+    recalculateLayout();
+}
+
+PeriodicTableView::~PeriodicTableView() = default;
+
+void PeriodicTableView::draw(VSTGUI::CDrawContext* context) {
+    if (!layoutValid) {
+        recalculateLayout();
+    }
+    
+    VSTGUI::CRect viewRect = getViewSize();
+    
+    // Draw background
+    context->setFillColor(backgroundColor);
+    context->fillRect(viewRect);
+    
+    // Draw main table (periods 1-7, groups 1-18)
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& element = getElementData(z);
+        if (element.position.isFBlock) continue;
+        
+        VSTGUI::CRect cellRect = getCellRect(cachedLayout, element.position);
+        bool selected = (z == selectedElement);
+        bool hovered = (z == hoveredElement);
+        bool focused = (z == focusedElement);
+        
+        drawCell(context, cellRect, element, selected, hovered);
+        
+        // Draw focus ring
+        if (focused && hasFocus()) {
+            context->setFrameColor(focusColor);
+            context->setLineWidth(2);
+            context->drawRect(cellRect);
+        }
+    }
+    
+    // Draw f-block labels
+    drawFBlockLabels(context);
+    
+    // Draw f-block elements (Lanthanides and Actinides)
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& element = getElementData(z);
+        if (!element.position.isFBlock) continue;
+        
+        VSTGUI::CRect cellRect = getCellRect(cachedLayout, element.position);
+        bool selected = (z == selectedElement);
+        bool hovered = (z == hoveredElement);
+        bool focused = (z == focusedElement);
+        
+        drawCell(context, cellRect, element, selected, hovered);
+        
+        // Draw focus ring
+        if (focused && hasFocus()) {
+            context->setFrameColor(focusColor);
+            context->setLineWidth(2);
+            context->drawRect(cellRect);
+        }
+    }
+}
+
+void PeriodicTableView::onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+    uint8_t element = hitTest(where);
+    if (element > 0) {
+        setSelectedElement(element);
+        focusedElement = element;
+        if (controlListener) {
+            controlListener->valueChanged(this);
+        }
+    }
+    invalid();
+}
+
+void PeriodicTableView::onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+    uint8_t element = hitTest(where);
+    if (element != hoveredElement) {
+        hoveredElement = element;
+        invalid();
+    }
+}
+
+void PeriodicTableView::onMouseExited(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+    if (hoveredElement != 0) {
+        hoveredElement = 0;
+        invalid();
+    }
+}
+
+bool PeriodicTableView::onKeyDown(VSTGUI::VstKeyCode& keyCode) {
+    uint8_t newElement = focusedElement;
+    bool handled = false;
+    
+    switch (keyCode.virt) {
+        case VSTGUI::VKEY_LEFT:
+            newElement = navigateLeft(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_RIGHT:
+            newElement = navigateRight(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_UP:
+            newElement = navigateUp(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_DOWN:
+            newElement = navigateDown(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_HOME:
+            newElement = navigateHome(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_END:
+            newElement = navigateEnd(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_PAGE_UP:
+            newElement = navigatePageUp(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_PAGE_DOWN:
+            newElement = navigatePageDown(focusedElement);
+            handled = true;
+            break;
+        case VSTGUI::VKEY_RETURN:
+        case VSTGUI::VKEY_SPACE:
+            setSelectedElement(focusedElement);
+            if (controlListener) {
+                controlListener->valueChanged(this);
+            }
+            handled = true;
+            break;
+        default:
+            handled = false;
+    }
+    
+    if (handled && newElement != focusedElement) {
+        focusedElement = newElement;
+        // Ensure selected element follows focus for keyboard nav
+        setSelectedElement(newElement);
+        invalid();
+        
+        // Scroll to make focused element visible if needed
+        // (implementation would scroll the view)
+    }
+    
+    return handled;
+}
+
+void PeriodicTableView::setViewSize(const VSTGUI::CRect& rect) {
+    VSTGUI::CView::setViewSize(rect);
+    setMouseableArea(rect);
+    layoutValid = false;
+    recalculateLayout();
+}
+
+void PeriodicTableView::setSelectedElement(uint8_t atomicNumber) {
+    atomicNumber = std::clamp(atomicNumber, uint8_t(1), uint8_t(94));
+    if (selectedElement != atomicNumber) {
+        selectedElement = atomicNumber;
+        focusedElement = atomicNumber;
+        invalid();
+    }
+}
+
+bool PeriodicTableView::jumpToPeriod(int period) {
+    period = std::clamp(period, 1, 7);
+    // Find first element in the period
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& element = getElementData(z);
+        if (element.position.period == period && !element.position.isFBlock) {
+            focusedElement = z;
+            setSelectedElement(z);
+            invalid();
+            return true;
+        }
+    }
+    return false;
+}
+
+void PeriodicTableView::takeFocus() {
+    VSTGUI::CView::takeFocus();
+    invalid(); // Redraw to show focus ring
+}
+
+void PeriodicTableView::looseFocus() {
+    VSTGUI::CView::looseFocus();
+    invalid(); // Redraw to hide focus ring
+}
+
+uint8_t PeriodicTableView::hitTest(const VSTGUI::CPoint& point) const {
+    if (!layoutValid) {
+        const_cast<PeriodicTableView*>(this)->recalculateLayout();
+    }
+    
+    // Main table
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& element = getElementData(z);
+        if (element.position.isFBlock) continue;
+        
+        VSTGUI::CRect cellRect = getCellRect(cachedLayout, element.position);
+        if (cellRect.pointInside(point)) {
+            return z;
+        }
+    }
+    
+    // f-block
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& element = getElementData(z);
+        if (!element.position.isFBlock) continue;
+        
+        VSTGUI::CRect cellRect = getCellRect(cachedLayout, element.position);
+        if (cellRect.pointInside(point)) {
+            return z;
+        }
+    }
+    
+    return 0;
+}
+
+void PeriodicTableView::recalculateLayout() {
+    cachedLayout = calculateLayout();
+    layoutValid = true;
+}
+
+PeriodicTableView::LayoutMetrics PeriodicTableView::calculateLayout() const {
+    LayoutMetrics metrics;
+    VSTGUI::CRect bounds = getViewSize();
+    
+    int32_t width = static_cast<int32_t>(bounds.getWidth());
+    int32_t height = static_cast<int32_t>(bounds.getHeight());
+    
+    metrics.left = 20;
+    metrics.top = 20;
+    
+    // Calculate cell size based on available width (18 groups)
+    int32_t availableWidth = width - metrics.left - 20;
+    metrics.cellSize = std::max(32, std::min(64, availableWidth / 18));
+    
+    // f-block position
+    metrics.fBlockTop = metrics.top + 7 * metrics.cellSize + 30;
+    metrics.fBlockLeft = metrics.left + 2 * metrics.cellSize;
+    
+    return metrics;
+}
+
+VSTGUI::CRect PeriodicTableView::getCellRect(const LayoutMetrics& metrics, const ElementPosition& pos) const {
+    int32_t pad = 2;
+    
+    if (pos.isFBlock) {
+        return VSTGUI::CRect(
+            metrics.fBlockLeft + pos.fBlockCol * metrics.cellSize + pad,
+            metrics.fBlockTop + pos.fBlockRow * metrics.cellSize + pad,
+            metrics.fBlockLeft + (pos.fBlockCol + 1) * metrics.cellSize - pad,
+            metrics.fBlockTop + (pos.fBlockRow + 1) * metrics.cellSize - pad
+        );
+    } else {
+        return VSTGUI::CRect(
+            metrics.left + (pos.group - 1) * metrics.cellSize + pad,
+            metrics.top + (pos.period - 1) * metrics.cellSize + pad,
+            metrics.left + pos.group * metrics.cellSize - pad,
+            metrics.top + pos.period * metrics.cellSize - pad
+        );
+    }
+}
+
+void PeriodicTableView::drawCell(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, const ElementData& element, bool selected, bool hovered) {
+    VSTGUI::CColor fillColor = getCategoryColor(element.category);
+    
+    if (selected) {
+        fillColor = VSTGUI::CColor(0xFF, 0xFF, 0xFF, 0xFF); // White for selected
+    } else if (hovered) {
+        // Lighter version for hover
+        fillColor = VSTGUI::CColor(
+            std::min(255, fillColor.red + 40),
+            std::min(255, fillColor.green + 40),
+            std::min(255, fillColor.blue + 40),
+            0xFF
+        );
+    }
+    
+    // Draw cell background
+    context->setFillColor(fillColor);
+    context->fillRect(rect);
+    
+    // Draw border for selected
+    if (selected) {
+        context->setFrameColor(VSTGUI::CColor(0x1E, 0x1E, 0x1E, 0xFF));
+        context->setLineWidth(2);
+        context->drawRect(rect);
+    }
+    
+    // Draw element symbol
+    drawElementSymbol(context, rect, element, selected);
+    
+    // Draw atomic number
+    drawAtomicNumber(context, rect, element.atomicNumber, selected);
+}
+
+void PeriodicTableView::drawElementSymbol(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, const ElementData& element, bool selected) {
+    context->setFont(symbolFont.get());
+    context->setFontColor(selected ? textColorSelected : textColorNormal);
+    
+    VSTGUI::CString symbol(element.symbol);
+    VSTGUI::CRect textRect = rect;
+    context->drawString(symbol, textRect, VSTGUI::kCenterText);
+}
+
+void PeriodicTableView::drawAtomicNumber(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, uint8_t atomicNumber, bool selected) {
+    context->setFont(numberFont.get());
+    context->setFontColor(selected ? VSTGUI::CColor(0x14, 0x14, 0x14, 0xFF) : VSTGUI::CColor(0x19, 0x19, 0x1E, 0xFF));
+    
+    char numStr[4];
+    snprintf(numStr, sizeof(numStr), "%d", atomicNumber);
+    VSTGUI::CString numStrObj(numStr);
+    
+    VSTGUI::CRect numRect(
+        rect.left + 3,
+        rect.top + 1,
+        rect.right - 2,
+        rect.top + 14
+    );
+    context->drawString(numStrObj, numRect, VSTGUI::kLeftText);
+}
+
+void PeriodicTableView::drawFBlockLabels(VSTGUI::CDrawContext* context) {
+    context->setFont(labelFont.get());
+    context->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
+    
+    // Lanthanides label
+    VSTGUI::CString lan("Lanthanides");
+    VSTGUI::CRect lanRect(
+        cachedLayout.left,
+        cachedLayout.fBlockTop,
+        cachedLayout.left + 2 * cachedLayout.cellSize - 4,
+        cachedLayout.fBlockTop + cachedLayout.cellSize
+    );
+    context->drawString(lan, lanRect, VSTGUI::kLeftText | VSTGUI::kCenterText);
+    
+    // Actinides label
+    VSTGUI::CString act("Actinides");
+    VSTGUI::CRect actRect(
+        cachedLayout.left,
+        cachedLayout.fBlockTop + cachedLayout.cellSize,
+        cachedLayout.left + 2 * cachedLayout.cellSize - 4,
+        cachedLayout.fBlockTop + 2 * cachedLayout.cellSize
+    );
+    context->drawString(act, actRect, VSTGUI::kLeftText | VSTGUI::kCenterText);
+}
+
+const ElementData& PeriodicTableView::getElementData(uint8_t atomicNumber) {
+    if (atomicNumber >= 1 && atomicNumber <= 94) {
+        return elementDataArray[atomicNumber];
+    }
+    return elementDataArray[0];
+}
+
+ElementPosition PeriodicTableView::calculatePosition(uint8_t atomicNumber) {
+    // Simplified position calculation - in reality this would be more complex
+    // This matches the Rust implementation in PeriodicTableLayout
+    ElementPosition pos;
+    
+    if (atomicNumber == 1) { pos.group = 1; pos.period = 1; }
+    else if (atomicNumber == 2) { pos.group = 18; pos.period = 1; }
+    else if (atomicNumber >= 3 && atomicNumber <= 10) { pos.group = atomicNumber - 2; pos.period = 2; }
+    else if (atomicNumber >= 11 && atomicNumber <= 18) { pos.group = atomicNumber - 10; pos.period = 3; }
+    else if (atomicNumber >= 19 && atomicNumber <= 36) { pos.group = atomicNumber - 18; pos.period = 4; }
+    else if (atomicNumber >= 37 && atomicNumber <= 54) { pos.group = atomicNumber - 36; pos.period = 5; }
+    else if (atomicNumber >= 55 && atomicNumber <= 86) { 
+        if (atomicNumber >= 57 && atomicNumber <= 71) {
+            pos.isFBlock = true;
+            pos.fBlockRow = 0;
+            pos.fBlockCol = atomicNumber - 57;
+            pos.group = 3;
+            pos.period = 6;
+        } else if (atomicNumber >= 72 && atomicNumber <= 86) {
+            pos.group = atomicNumber - 54;
+            pos.period = 6;
+        } else {
+            pos.group = atomicNumber - 54;
+            pos.period = 6;
+        }
+    }
+    else if (atomicNumber >= 87 && atomicNumber <= 94) { 
+        if (atomicNumber >= 89 && atomicNumber <= 94) {
+            pos.isFBlock = true;
+            pos.fBlockRow = 1;
+            pos.fBlockCol = atomicNumber - 89;
+            pos.group = 3;
+            pos.period = 7;
+        } else {
+            pos.group = atomicNumber - 86;
+            pos.period = 7;
+        }
+    }
+    
+    return pos;
+}
+
+ElementCategory PeriodicTableView::getCategory(uint8_t atomicNumber) {
+    return getElementData(atomicNumber).category;
+}
+
+VSTGUI::CColor PeriodicTableView::getCategoryColor(ElementCategory category) {
+    switch (category) {
+        case ElementCategory::AlkaliMetal:        return VSTGUI::CColor(0xF4, 0x62, 0x62, 0xFF); // Red
+        case ElementCategory::AlkalineEarthMetal: return VSTGUI::CColor(0xFF, 0xB4, 0x50, 0xFF); // Orange
+        case ElementCategory::TransitionMetal:    return VSTGUI::CColor(0x5A, 0xAA, 0xFF, 0xFF); // Blue
+        case ElementCategory::PostTransitionMetal: return VSTGUI::CColor(0x78, 0xC8, 0xAA, 0xFF); // Teal
+        case ElementCategory::Metalloid:          return VSTGUI::CColor(0xB4, 0x8C, 0xFF, 0xFF); // Purple
+        case ElementCategory::Nonmetal:           return VSTGUI::CColor(0x78, 0xDC, 0x78, 0xFF); // Green
+        case ElementCategory::Halogen:            return VSTGUI::CColor(0xFF, 0xA0, 0x50, 0xFF); // Orange-red
+        case ElementCategory::NobleGas:           return VSTGUI::CColor(0xFF, 0x8C, 0xDC, 0xFF); // Pink
+        case ElementCategory::Lanthanide:         return VSTGUI::CColor(0xFF, 0xD2, 0x5A, 0xFF); // Gold
+        case ElementCategory::Actinide:           return VSTGUI::CColor(0xFF, 0x78, 0x8C, 0xFF); // Rose
+    }
+    return VSTGUI::CColor(0x80, 0x80, 0x80, 0xFF);
+}
+
+// Keyboard navigation helpers
+uint8_t PeriodicTableView::navigateLeft(uint8_t current) const {
+    if (current <= 1) return 94;
+    
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) {
+        // In f-block, navigate within row
+        int col = elem.position.fBlockCol;
+        if (col > 0) {
+            // Find element in same row, previous column
+            for (uint8_t z = 1; z <= 94; ++z) {
+                const ElementData& e = getElementData(z);
+                if (e.position.isFBlock && e.position.fBlockRow == elem.position.fBlockRow && e.position.fBlockCol == col - 1) {
+                    return z;
+                }
+            }
+        }
+        // Wrap to end of row
+        for (uint8_t z = 94; z >= 1; --z) {
+            const ElementData& e = getElementData(z);
+            if (e.position.isFBlock && e.position.fBlockRow == elem.position.fBlockRow) {
+                return z;
+            }
+        }
+        return current;
+    }
+    
+    // Main table: wrap within period
+    int group = elem.position.group;
+    int period = elem.position.period;
+    if (group > 1) {
+        // Find element in same period, previous group
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (!e.position.isFBlock && e.position.period == period && e.position.group == group - 1) {
+                return z;
+            }
+        }
+    }
+    // Wrap to end of period (group 18)
+    for (uint8_t z = 94; z >= 1; --z) {
+        const ElementData& e = getElementData(z);
+        if (!e.position.isFBlock && e.position.period == period && e.position.group == 18) {
+            return z;
+        }
+    }
+    return current;
+}
+
+uint8_t PeriodicTableView::navigateRight(uint8_t current) const {
+    if (current >= 94) return 1;
+    
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) {
+        int col = elem.position.fBlockCol;
+        // Find element in same row, next column
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (e.position.isFBlock && e.position.fBlockRow == elem.position.fBlockRow && e.position.fBlockCol == col + 1) {
+                return z;
+            }
+        }
+        // Wrap to start of row
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (e.position.isFBlock && e.position.fBlockRow == elem.position.fBlockRow) {
+                return z;
+            }
+        }
+        return current;
+    }
+    
+    // Main table: wrap within period
+    int group = elem.position.group;
+    int period = elem.position.period;
+    if (group < 18) {
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (!e.position.isFBlock && e.position.period == period && e.position.group == group + 1) {
+                return z;
+            }
+        }
+    }
+    // Wrap to start of period (group 1)
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& e = getElementData(z);
+        if (!e.position.isFBlock && e.position.period == period && e.position.group == 1) {
+            return z;
+        }
+    }
+    return current;
+}
+
+uint8_t PeriodicTableView::navigateUp(uint8_t current) const {
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) {
+        // Move from f-block to main table (group 3)
+        int period = elem.position.period;
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (!e.position.isFBlock && e.position.period == period && e.position.group == 3) {
+                return z;
+            }
+        }
+        return current;
+    }
+    
+    // Move up one period, same group
+    int group = elem.position.group;
+    int period = elem.position.period;
+    if (period > 1) {
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (!e.position.isFBlock && e.position.period == period - 1 && e.position.group == group) {
+                return z;
+            }
+        }
+    }
+    // Wrap to bottom (period 7)
+    for (uint8_t z = 94; z >= 1; --z) {
+        const ElementData& e = getElementData(z);
+        if (!e.position.isFBlock && e.position.period == 7 && e.position.group == group) {
+            return z;
+        }
+    }
+    return current;
+}
+
+uint8_t PeriodicTableView::navigateDown(uint8_t current) const {
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) return current; // Can't go down from f-block
+    
+    int group = elem.position.group;
+    int period = elem.position.period;
+    if (period < 7) {
+        // Check if next period has this group
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (!e.position.isFBlock && e.position.period == period + 1 && e.position.group == group) {
+                return z;
+            }
+        }
+    }
+    // Wrap to top (period 1 or 2)
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& e = getElementData(z);
+        if (!e.position.isFBlock && e.position.group == group) {
+            return z;
+        }
+    }
+    return current;
+}
+
+uint8_t PeriodicTableView::navigateHome(uint8_t current) const {
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) return current;
+    
+    int period = elem.position.period;
+    for (uint8_t z = 1; z <= 94; ++z) {
+        const ElementData& e = getElementData(z);
+        if (!e.position.isFBlock && e.position.period == period && e.position.group == 1) {
+            return z;
+        }
+    }
+    return current;
+}
+
+uint8_t PeriodicTableView::navigateEnd(uint8_t current) const {
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) return current;
+    
+    int period = elem.position.period;
+    for (uint8_t z = 94; z >= 1; --z) {
+        const ElementData& e = getElementData(z);
+        if (!e.position.isFBlock && e.position.period == period && e.position.group == 18) {
+            return z;
+        }
+    }
+    return current;
+}
+
+uint8_t PeriodicTableView::navigatePageUp(uint8_t current) const {
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) return current;
+    
+    int group = elem.position.group;
+    int period = elem.position.period;
+    if (period > 1) {
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (!e.position.isFBlock && e.position.period == period - 1 && e.position.group == group) {
+                return z;
+            }
+        }
+    }
+    return current;
+}
+
+uint8_t PeriodicTableView::navigatePageDown(uint8_t current) const {
+    const ElementData& elem = getElementData(current);
+    if (elem.position.isFBlock) return current;
+    
+    int group = elem.position.group;
+    int period = elem.position.period;
+    if (period < 7) {
+        for (uint8_t z = 1; z <= 94; ++z) {
+            const ElementData& e = getElementData(z);
+            if (!e.position.isFBlock && e.position.period == period + 1 && e.position.group == group) {
+                return z;
+            }
+        }
+    }
+    return current;
+}
+
+} // namespace PeriodicInstruments
