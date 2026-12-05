@@ -6,6 +6,8 @@
 //! - Audio processing (allocation-free)
 //! - GUI editor via nice-plug editor() method
 
+#[cfg(target_os = "windows")]
+mod editor_win32;
 pub mod parameters;
 pub mod processor;
 
@@ -21,7 +23,6 @@ use nice_plug::prelude::ParentWindowHandle;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
-use std::thread::JoinHandle;
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -38,30 +39,29 @@ pub const PLUGIN_CLASS_ID: [u8; 16] = [
     0x72, 0x75, 0x6D, 0x65, // "rume"
 ];
 
-/// Handle to the spawned editor window thread.
-pub struct PeriodicInstrumentsEditorHandle {
-    _thread: Option<JoinHandle<()>>,
-}
+/// Handle to the spawned editor window.
+pub struct PeriodicInstrumentsEditorHandle;
 
 #[derive(Debug)]
-pub struct EditorWindowError(&'static str);
+pub struct EditorWindowError(String);
 
 impl std::fmt::Display for EditorWindowError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.0)
+        f.write_str(&self.0)
     }
 }
-
 impl std::error::Error for EditorWindowError {}
 
+pub struct EditorWindow {
+    #[cfg(target_os = "windows")]
+    win32: Option<editor_win32::Win32EditorWindow>,
+}
+
 impl EditorHandle for PeriodicInstrumentsEditorHandle {
-    type Window = Option<JoinHandle<()>>;
+    type Window = EditorWindow;
     type Error = EditorWindowError;
 
-    fn run_until_closed(window: Self::Window) -> Result<(), Self::Error> {
-        if let Some(thread) = window {
-            let _ = thread.join();
-        }
+    fn run_until_closed(_window: Self::Window) -> Result<(), Self::Error> {
         Ok(())
     }
 
@@ -70,7 +70,6 @@ impl EditorHandle for PeriodicInstrumentsEditorHandle {
         _parent: ParentWindowHandle,
         _window: &Self::Window,
     ) -> Result<(), Self::Error> {
-        // Standalone/top-level window for now; embedding not implemented.
         Ok(())
     }
 
@@ -93,7 +92,6 @@ impl EditorHandle for PeriodicInstrumentsEditorHandle {
     fn host_main_thread_callback(&self, _window: &Self::Window) {}
 
     fn param_value_changed(&self, _id: &str, _normalized_value: f32) {}
-
     fn param_modulation_changed(&self, _id: &str, _modulation_offset: f32) {}
 }
 
@@ -109,65 +107,46 @@ impl PeriodicInstrumentsEditor {
     }
 }
 
-#[derive(Clone, Copy)]
-enum ParentHandleSend {
-    Win32(isize),
-    Xlib(u64),
-    Xcb(u32),
-    AppKit(usize),
-}
-
-fn to_send_parent(parent: ParentWindowHandle) -> ParentHandleSend {
-    match parent {
-        ParentWindowHandle::Win32Hwnd(hwnd) => ParentHandleSend::Win32(hwnd.get()),
-        ParentWindowHandle::AppKitNsView(ns_view) => ParentHandleSend::AppKit(ns_view.as_ptr() as usize),
-        ParentWindowHandle::XlibWindow(window) => ParentHandleSend::Xlib(window as u64),
-        ParentWindowHandle::XcbWindow(window) => ParentHandleSend::Xcb(window.get()),
-    }
-}
-
-fn to_raw_parent(
-    parent: ParentHandleSend,
-) -> Option<iced::window::raw_window_handle::RawWindowHandle> {
-    use iced::window::raw_window_handle as rwh;
-    use std::num::{NonZeroIsize, NonZeroU32};
-    use std::ptr::NonNull;
-
-    Some(match parent {
-        ParentHandleSend::Win32(hwnd) => {
-            rwh::RawWindowHandle::Win32(rwh::Win32WindowHandle::new(NonZeroIsize::new(hwnd)?))
-        }
-        ParentHandleSend::AppKit(ns_view) => {
-            let ptr = NonNull::new(ns_view as *mut std::ffi::c_void)?;
-            rwh::RawWindowHandle::AppKit(rwh::AppKitWindowHandle::new(ptr))
-        }
-        ParentHandleSend::Xlib(window) => {
-            rwh::RawWindowHandle::Xlib(rwh::XlibWindowHandle::new(window as std::ffi::c_ulong))
-        }
-        ParentHandleSend::Xcb(window) => {
-            rwh::RawWindowHandle::Xcb(rwh::XcbWindowHandle::new(NonZeroU32::new(window)?))
-        }
-    })
-}
-
 impl Editor for PeriodicInstrumentsEditor {
     type Handle = PeriodicInstrumentsEditorHandle;
 
     fn spawn(
         &self,
-        _parent: Option<ParentWindowHandle>,
+        parent: Option<ParentWindowHandle>,
         _wait_for_parent: bool,
         _fallback_scale_factor: Option<f64>,
         _gui_context: GuiContext,
         _host: Option<HostMethods>,
     ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
-        // SAFETY HOTFIX: do not create an iced/winit window inside the DAW process.
-        // winit event-loop initialization can crash some hosts (including FL Studio).
-        // Return a no-op editor handle so the plugin loads without crashing.
-        // TODO(#128): implement a host-embedded editor (Win32 child window / compatible UI backend).
+        #[cfg(target_os = "windows")]
+        let mut win32 = None;
+
+        #[cfg(target_os = "windows")]
+        {
+            if let Some(ParentWindowHandle::Win32Hwnd(hwnd)) = parent {
+                let hwnd_val = hwnd.get();
+                match editor_win32::Win32EditorWindow::create(
+                    hwnd_val,
+                    DEFAULT_WIDTH as i32,
+                    DEFAULT_HEIGHT as i32,
+                ) {
+                    Ok(w) => win32 = Some(w),
+                    Err(e) => eprintln!("Periodic Instruments editor failed to create Win32 window: {e}"),
+                }
+            } else {
+                eprintln!("Periodic Instruments editor: no Win32 parent HWND provided; editor will be empty.");
+            }
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        let _ = parent;
+
         Ok(SpawnedEditor {
-            handle: PeriodicInstrumentsEditorHandle { _thread: None },
-            window: None,
+            handle: PeriodicInstrumentsEditorHandle,
+            #[cfg(target_os = "windows")]
+            window: EditorWindow { win32 },
+            #[cfg(not(target_os = "windows"))]
+            window: EditorWindow {},
         })
     }
 
