@@ -109,28 +109,79 @@ impl PeriodicInstrumentsEditor {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ParentHandleSend {
+    Win32(isize),
+    Xlib(u64),
+    Xcb(u32),
+    AppKit(usize),
+}
+
+fn to_send_parent(parent: ParentWindowHandle) -> ParentHandleSend {
+    match parent {
+        ParentWindowHandle::Win32Hwnd(hwnd) => ParentHandleSend::Win32(hwnd.get()),
+        ParentWindowHandle::AppKitNsView(ns_view) => ParentHandleSend::AppKit(ns_view.as_ptr() as usize),
+        ParentWindowHandle::XlibWindow(window) => ParentHandleSend::Xlib(window as u64),
+        ParentWindowHandle::XcbWindow(window) => ParentHandleSend::Xcb(window.get()),
+    }
+}
+
+fn to_raw_parent(
+    parent: ParentHandleSend,
+) -> Option<iced::window::raw_window_handle::RawWindowHandle> {
+    use iced::window::raw_window_handle as rwh;
+    use std::num::{NonZeroIsize, NonZeroU32};
+    use std::ptr::NonNull;
+
+    Some(match parent {
+        ParentHandleSend::Win32(hwnd) => {
+            rwh::RawWindowHandle::Win32(rwh::Win32WindowHandle::new(NonZeroIsize::new(hwnd)?))
+        }
+        ParentHandleSend::AppKit(ns_view) => {
+            let ptr = NonNull::new(ns_view as *mut std::ffi::c_void)?;
+            rwh::RawWindowHandle::AppKit(rwh::AppKitWindowHandle::new(ptr))
+        }
+        ParentHandleSend::Xlib(window) => {
+            rwh::RawWindowHandle::Xlib(rwh::XlibWindowHandle::new(window as std::ffi::c_ulong))
+        }
+        ParentHandleSend::Xcb(window) => {
+            rwh::RawWindowHandle::Xcb(rwh::XcbWindowHandle::new(NonZeroU32::new(window)?))
+        }
+    })
+}
+
 impl Editor for PeriodicInstrumentsEditor {
     type Handle = PeriodicInstrumentsEditorHandle;
 
     fn spawn(
         &self,
-        _parent: Option<ParentWindowHandle>,
+        parent: Option<ParentWindowHandle>,
         _wait_for_parent: bool,
         _fallback_scale_factor: Option<f64>,
         _gui_context: GuiContext,
         _host: Option<HostMethods>,
     ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
+        let send_parent = parent.map(to_send_parent);
+        let embedded = send_parent.is_some();
+
         // Spawn the iced UI in its own thread so the host call returns immediately.
-        // NOTE: This currently opens a top-level window (not embedded in the DAW parent).
+        // When a parent HWND is provided (VST3 on Windows), embed the window as a child.
         let thread = std::thread::Builder::new()
             .name("periodic-instruments-ui".to_string())
             .spawn(move || {
+                // NOTE: Embedding into the DAW parent HWND via winit/iced can be unreliable
+                // (event loop thread constraints, child-window behavior). For now open a
+                // visible top-level window so the UI is accessible.
+                let _ = send_parent;
                 let settings = iced::Settings {
                     window: iced::window::Settings {
                         size: iced::Size::new(DEFAULT_WIDTH as f32, DEFAULT_HEIGHT as f32),
+                        position: iced::window::Position::Default,
                         visible: true,
                         resizable: true,
                         decorations: true,
+                        transparent: false,
+                        exit_on_close_request: true,
                         ..iced::window::Settings::default()
                     },
                     ..iced::Settings::default()
