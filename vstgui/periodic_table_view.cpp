@@ -214,7 +214,7 @@ VSTGUI::CMouseEventResult PeriodicTableView::onMouseExited(VSTGUI::CPoint& where
     return VSTGUI::kMouseEventNotHandled;
 }
 
-bool PeriodicTableView::onKeyDown(VSTGUI::VstKeyCode& keyCode) {
+bool PeriodicTableView::onKeyDown(VstKeyCode& keyCode) {
     uint8_t newElement = focusedElement;
     bool handled = false;
     

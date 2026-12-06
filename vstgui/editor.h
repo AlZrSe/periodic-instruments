@@ -18,6 +18,7 @@
 #include <platform/iplatformframe.h>
 #include <platform/iplatformframecallback.h>
 #include <vstkeycode.h>
+#include <cdrawdefs.h>
 #include <controls/ccontrol.h>
 #include <controls/icontrollistener.h>
 #include <controls/ctextlabel.h>
@@ -25,6 +26,14 @@
 #include <controls/coptionmenu.h>
 #include <controls/cknob.h>
 #include <cstring.h>
+
+#include <string>
+#include <sstream>
+#include <iomanip>
+#include <memory>
+#include <array>
+#include <functional>
+#include <unordered_map>
 
 #include <memory>
 #include <array>
@@ -89,8 +98,8 @@ public:
     EditorViewContainer(const VSTGUI::CRect& size, PeriodicInstrumentsEditor* editor);
     ~EditorViewContainer() override = default;
     
-    int32_t onKeyDown(VSTGUI::VstKeyCode& keyCode) override;
-    int32_t onKeyUp(VSTGUI::VstKeyCode& keyCode) override;
+    int32_t onKeyDown(VstKeyCode& keyCode) override;
+    int32_t onKeyUp(VstKeyCode& keyCode) override;
     
 private:
     PeriodicInstrumentsEditor* editor;

@@ -23,7 +23,7 @@
 #include <cfont.h>
 #include <ccolor.h>
 #include <cvstguitimer.h>
-#include <drawdefs.h>
+#include <cdrawdefs.h>
 #include <platform/iplatformframe.h>
 #include <platform/win32/win32frame.h>
 #include <platform/mac/cocoaframe.h>
@@ -739,30 +739,30 @@ void PeriodicInstrumentsEditor::updateLayoutForSize(const VSTGUI::CRect& size) {
     if (frame) frame->invalid();
 }
 
-bool PeriodicInstrumentsEditor::handleGlobalKeyDown(VSTGUI::VstKeyCode& keyCode) {
+bool PeriodicInstrumentsEditor::handleGlobalKeyDown(VstKeyCode& keyCode) {
     // Ctrl/Cmd + 1-4 for screen switching
-    if (keyCode.modifier & VSTGUI::MODIFIER_CONTROL) {
-        if (keyCode.virt >= VSTGUI::VKEY_1 && keyCode.virt <= VSTGUI::VKEY_4) {
-            int screenIndex = keyCode.virt - VSTGUI::VKEY_1;
+    if (keyCode.modifier & MODIFIER_CONTROL) {
+        if (keyCode.virt >= VKEY_1 && keyCode.virt <= VKEY_4) {
+            int screenIndex = keyCode.virt - VKEY_1;
             showScreen(static_cast<ScreenID>(screenIndex));
             return true;
         }
         // Ctrl+1-7 for period jumping (when on periodic table)
-        if (currentScreen == kScreenPeriodicTable && keyCode.virt >= VSTGUI::VKEY_1 && keyCode.virt <= VSTGUI::VKEY_7) {
+        if (currentScreen == kScreenPeriodicTable && keyCode.virt >= VKEY_1 && keyCode.virt <= VKEY_7) {
             if (periodicTableView) {
-                return periodicTableView->jumpToPeriod(keyCode.virt - VSTGUI::VKEY_1 + 1);
+                return periodicTableView->jumpToPeriod(keyCode.virt - VKEY_1 + 1);
             }
         }
     }
     
     // Escape to go back to periodic table
-    if (keyCode.virt == VSTGUI::VKEY_ESCAPE && currentScreen != kScreenPeriodicTable) {
+    if (keyCode.virt == VKEY_ESCAPE && currentScreen != kScreenPeriodicTable) {
         showScreen(kScreenPeriodicTable);
         return true;
     }
     
     // Tab navigation
-    if (keyCode.virt == VSTGUI::VKEY_TAB) {
+    if (keyCode.virt == VKEY_TAB) {
         updateFocusChain();
         return true;
     }
