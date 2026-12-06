@@ -14,7 +14,7 @@
 #include <controls/ctextlabel.h>
 #include <controls/cbuttons.h>
 #include <controls/ccontrol.h>
-#include <icontrollistener.h>
+#include <icontrollistener.h>
 
 #include <string>
 #include <memory>
@@ -22,6 +22,17 @@
 #include "knob_control.h"
 
 namespace PeriodicInstruments {
+
+// Element detail data (matching docs/elements.md)
+struct ElementDetailData {
+    const char* name;
+    const char* symbol;
+    const char* description;
+    const char* signatureFx;
+    const char* humanFeel;
+    const char* orchestralColor;
+    const char* dspMapping;
+};
 
 class ElementDetailView final : public VSTGUI::CViewContainer {
 public:
@@ -35,7 +46,7 @@ public:
     
     // CViewContainer overrides
     void draw(VSTGUI::CDrawContext* context) override;
-    
+
 private:
     void updateContent();
     void createLabels();

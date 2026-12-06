@@ -140,7 +140,7 @@ void PeriodicTableView::draw(VSTGUI::CDrawContext* context) {
     
     // Draw background
     context->setFillColor(backgroundColor);
-    context->fillRect(viewRect);
+    context->drawRect(viewRect, VSTGUI::kDrawFilled);
     
     // Draw main table (periods 1-7, groups 1-18)
     for (uint8_t z = 1; z <= 94; ++z) {
@@ -409,7 +409,7 @@ void PeriodicTableView::drawCell(VSTGUI::CDrawContext* context, const VSTGUI::CR
     
     // Draw cell background
     context->setFillColor(fillColor);
-    context->fillRect(rect);
+    context->drawRect(rect, VSTGUI::kDrawFilled);
     
     // Draw border for selected
     if (selected) {
@@ -445,12 +445,12 @@ void PeriodicTableView::drawHydrogenDualModeIndicator(VSTGUI::CDrawContext* cont
     
     // Draw background circle
     context->setFillColor(bgColor);
-    context->fillEllipse(indicatorRect);
+    context->drawEllipse(indicatorRect, VSTGUI::kDrawFilled);
     
     // Draw border
     context->setFrameColor(indicatorColor);
     context->setLineWidth(1);
-    context->drawEllipse(indicatorRect);
+    context->drawEllipse(indicatorRect, VSTGUI::kDrawStroked);
     
     // Draw "A/H" text
     context->setFont(numberFont.get());

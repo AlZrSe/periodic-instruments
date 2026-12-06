@@ -11,7 +11,7 @@
 #include <ccolor.h>
 #include <cstring.h>
 #include <controls/ctextlabel.h>
-#include <controls/cbuttons.h>
+#include <controls/cbuttons.h>
 
 namespace PeriodicInstruments {
 

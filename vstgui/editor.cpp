@@ -9,23 +9,24 @@
 #include "preset_browser_view.h"
 #include "settings_view.h"
 
-#include <vstgui4/vstgui/lib/cframe.h>
-#include <vstgui4/vstgui/lib/controls/ccontrol.h>
-#include <vstgui4/vstgui/lib/controls/ctextlabel.h>
-#include <vstgui4/vstgui/lib/controls/cbutton.h>
-#include <vstgui4/vstgui/lib/controls/canimknob.h>
-#include <vstgui4/vstgui/lib/cdrawcontext.h>
-#include <vstgui4/vstgui/lib/cpoint.h>
-#include <vstgui4/vstgui/lib/crect.h>
-#include <vstgui4/vstgui/lib/cbitmap.h>
-#include <vstgui4/vstgui/lib/cfont.h>
-#include <vstgui4/vstgui/lib/ccolor.h>
-#include <vstgui4/vstgui/lib/ctimer.h>
-#include <vstgui4/vstgui/lib/platform/iplatformframe.h>
-#include <vstgui4/vstgui/lib/platform/win32/win32frame.h>
-#include <vstgui4/vstgui/lib/platform/mac/cocoaframe.h>
-#include <vstgui4/vstgui/lib/platform/linux/x11frame.h>
-#include <vstgui4/vstgui/lib/platform/linux/waylandframe.h>
+#include <cframe.h>
+#include <controls/ccontrol.h>
+#include <controls/ctextlabel.h>
+#include <controls/cbuttons.h>
+#include <cdrawcontext.h>
+#include <cpoint.h>
+#include <crect.h>
+#include <cbitmap.h>
+#include <cfont.h>
+#include <ccolor.h>
+#include <cvstguitimer.h>
+#include <drawdefs.h>
+#include <platform/iplatformframe.h>
+#include <platform/win32/win32frame.h>
+#include <platform/mac/cocoaframe.h>
+#include <platform/linux/x11frame.h>
+#include <platform/linux/waylandframe.h>
+#include <cstring.h>
 
 #include <algorithm>
 #include <cmath>
@@ -160,18 +161,18 @@ bool PeriodicInstrumentsEditor::open(void* parent, VSTGUI::IPlatformFrameCallbac
     // Create platform-specific frame
     VSTGUI::IPlatformFrame* platformFrame = nullptr;
     
-    #if VSTGUI_WIN32
-        platformFrame = new VSTGUI::Win32Frame(this, static_cast<HWND>(parent));
-    #elif VSTGUI_MAC
-        platformFrame = new VSTGUI::CocoaFrame(this, static_cast<NSView*>(parent));
-    #elif VSTGUI_LINUX
-        // Try Wayland first, fall back to X11
-        #ifdef VSTGUI_WAYLAND
-            platformFrame = new VSTGUI::WaylandFrame(this, parent);
-        #else
-            platformFrame = new VSTGUI::X11Frame(this, parent);
-        #endif
+#if VSTGUI_WIN32
+    platformFrame = new VSTGUI::Win32Frame(this, static_cast<HWND>(parent));
+#elif VSTGUI_MAC
+    platformFrame = new VSTGUI::CocoaFrame(this, static_cast<NSView*>(parent));
+#elif VSTGUI_LINUX
+    // Try Wayland first, fall back to X11
+    #ifdef VSTGUI_WAYLAND
+        platformFrame = new VSTGUI::WaylandFrame(this, parent);
+    #else
+        platformFrame = new VSTGUI::X11Frame(this, parent);
     #endif
+#endif
     
     if (!platformFrame) {
         return false;
@@ -254,19 +255,10 @@ bool PeriodicInstrumentsEditor::onKeyUp(VSTGUI::VstKeyCode& keyCode) {
 }
 
 void PeriodicInstrumentsEditor::valueChanged(VSTGUI::CControl* pControl) {
-    int32_t tag = pControl->getTag();
-    
-    // Handle nav bar buttons (tags 3000-3003)
-    if (tag >= 3000 && tag < 3000 + kNumScreens) {
-        ScreenID screenID = static_cast<ScreenID>(tag - 3000);
-        showScreen(screenID);
-        return;
-    }
-    
-    // Handle parameter knobs (tags 0-5)
-    if (tag >= 0 && tag < kNumParameters) {
+    int32_t paramID = pControl->getTag();
+    if (paramID >= 0 && paramID < kNumParameters) {
         float value = pControl->getValue();
-        on_parameter_change(tag, value);
+        on_parameter_change(paramID, value);
     }
 }
 
@@ -278,10 +270,10 @@ int32_t PeriodicInstrumentsEditor::controlModifierClicked(VSTGUI::CControl* pCon
             float defaultValue = 0.5f;
             pControl->setValue(defaultValue);
             on_parameter_change(paramID, defaultValue);
-            return kMouseEventHandled;
+            return VSTGUI::kMouseEventHandled;
         }
     }
-    return kMouseEventNotHandled;
+    return VSTGUI::kMouseEventNotHandled;
 }
 
 void PeriodicInstrumentsEditor::controlBeginEdit(VSTGUI::CControl* pControl) {
@@ -376,8 +368,12 @@ void PeriodicInstrumentsEditor::setSelectedElement(uint8_t atomicNumber) {
         highlightTimer->stop();
     }
     highlightActive = true;
-    highlightTimer = std::make_unique<VSTGUI::CTimer>(this, 150); // 150ms highlight
-    highlightTimer->start();
+    highlightTimer = std::make_unique<VSTGUI::CVSTGUITimer>([this](VSTGUI::CVSTGUITimer* timer) {
+        highlightActive = false;
+        timer->stop();
+        timer->forget();
+        invalid();
+    }, 150, true); // 150ms highlight
     
     invalid();
 }
@@ -429,17 +425,17 @@ void PeriodicInstrumentsEditor::createPeriodicTableScreen() {
     container->addView(periodicTableView.get());
     
     // Add title
-    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 40), "Periodic Instruments");
+    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 40), VSTGUI::UTF8String("Periodic Instruments"));
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
-    title->setFont(VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace));
-    title->setTransparent(true);
+    title->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace)));
+    // Transparency handled by background color
     container->addView(title);
     
     // Add element info label
-    auto infoLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 40, 500, 55), "Select an element");
+    VSTGUI::UTF8String infoText = "Select an element";
+    auto infoLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 40, 500, 55), VSTGUI::UTF8String(infoText));
     infoLabel->setFontColor(VSTGUI::CColor(0xC8, 0xC8, 0xD2, 0xFF));
-    infoLabel->setFont(VSTGUI::CFontDesc("Arial", 14));
-    infoLabel->setTransparent(true);
+    infoLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14)));
     infoLabel->setTag(1000); // Tag for updates
     container->addView(infoLabel);
     
@@ -456,16 +452,15 @@ void PeriodicInstrumentsEditor::createElementDetailScreen() {
     container->addView(elementDetailView.get());
     
     // Back button
-    auto backButton = new VSTGUI::CButton(VSTGUI::CRect(20, 10, 100, 40), this, 2000);
-    backButton->setTitle("Back");
-    backButton->setFont(VSTGUI::CFontDesc("Arial", 14));
+    auto backButton = new VSTGUI::CButtons(VSTGUI::CRect(20, 10, 100, 40), this, 2000);
+    backButton->setButtonText(VSTGUI::UTF8String("Back"));
+    backButton->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14)));
     container->addView(backButton);
     
     // Title
-    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(130, 10, 500, 40), "Element Detail");
+    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(130, 10, 500, 40), VSTGUI::UTF8String("Element Detail"));
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
-    title->setFont(VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace));
-    title->setTransparent(true);
+    title->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace)));
     container->addView(title);
     
     screens[kScreenElementDetail] = std::move(container);
@@ -480,9 +475,9 @@ void PeriodicInstrumentsEditor::createPresetBrowserScreen() {
     presetBrowserView = std::make_unique<PresetBrowserView>(VSTGUI::CRect(20, 60, 1160, 720));
     container->addView(presetBrowserView.get());
     
-    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 40), "Preset Browser");
+    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 40), VSTGUI::UTF8String("Preset Browser"));
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
-    title->setFont(VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace));
+    title->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace)));
     title->setTransparent(true);
     container->addView(title);
     
@@ -498,10 +493,9 @@ void PeriodicInstrumentsEditor::createSettingsScreen() {
     settingsView = std::make_unique<SettingsView>(VSTGUI::CRect(20, 60, 1160, 720));
     container->addView(settingsView.get());
     
-    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 40), "Settings");
+    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 40), VSTGUI::UTF8String("Settings"));
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
-    title->setFont(VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace));
-    title->setTransparent(true);
+    title->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace)));
     container->addView(title);
     
     screens[kScreenSettings] = std::move(container);
@@ -517,14 +511,14 @@ void PeriodicInstrumentsEditor::createNavBar() {
     int32_t buttonWidth = config.width / kNumScreens;
     
     for (int i = 0; i < kNumScreens; ++i) {
-        auto button = new VSTGUI::CButton(
+        auto button = new VSTGUI::CButtons(
             VSTGUI::CRect(i * buttonWidth, 0, (i + 1) * buttonWidth, 50),
             this, 3000 + i
         );
-        button->setTitle(screenNames[i]);
-        button->setFont(VSTGUI::CFontDesc("Arial", 12));
+        button->setButtonText(VSTGUI::UTF8String(screenNames[i]));
+        button->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12)));
         button->setTransparency(true);
-        button->setStyle(VSTGUI::CButton::kRoundRect);
+        button->setStyle(VSTGUI::CButtons::kRoundRect);
         navButtons[i] = std::unique_ptr<VSTGUI::CControl>(button);
         navBar->addView(button);
     }
@@ -551,6 +545,8 @@ void PeriodicInstrumentsEditor::createMacroKnobs() {
             this, paramID, macroKnobNames[i]
         );
         knob->setValueNormalized(0.5f); // Default value
+        knob->setShowValue(true);
+        knob->setValueFormat(KnobControl::ValueFormat::Linear);
         knobControls[paramID] = std::move(knob);
         addView(knobControls[paramID].get());
     }

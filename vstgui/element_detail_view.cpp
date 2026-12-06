@@ -9,16 +9,6 @@
 namespace PeriodicInstruments {
 
 // Element detail data (matching docs/elements.md)
-struct ElementDetailData {
-    const char* name;
-    const char* symbol;
-    const char* description;
-    const char* signatureFx;
-    const char* humanFeel;
-    const char* orchestralColor;
-    const char* dspMapping;
-};
-
 static const ElementDetailData elementDetails[95] = {
     {"", "", "", "", "", "", ""}, // 0
     {"Hydrogen", "H", "The primordial element. Clean, fundamental sine-wave purity with subtle harmonic generation.", "Spectral Gate", "Pristine, transparent, elemental", "Pure sine fundamental", "Mass→Oscillator purity; Reactivity→Harmonic excitation; State→Wavefold depth; Radiance→Spectral tilt"},
@@ -144,6 +134,15 @@ void ElementDetailView::setElement(uint8_t atomicNumber) {
     }
 }
 
+void ElementDetailView::draw(VSTGUI::CDrawContext* context) {
+    VSTGUI::CViewContainer::draw(context);
+    
+    // Draw background
+    VSTGUI::CRect viewRect = getViewSize();
+    context->setFillColor(backgroundColor);
+    context->drawRect(viewRect, VSTGUI::kDrawFilled);
+}
+
 void ElementDetailView::updateContent() {
     const ElementDetailData& data = elementDetails[currentElement];
     const ElementData& elemData = PeriodicTableView::getElementData(currentElement);
@@ -152,31 +151,31 @@ void ElementDetailView::updateContent() {
     
     // Name and symbol
     snprintf(buffer, sizeof(buffer), "%s (%s)", data.name, data.symbol);
-    if (nameLabel) nameLabel->setText(buffer);
+    if (nameLabel) nameLabel->setText(VSTGUI::UTF8String(buffer));
     
     // Atomic number and category
     snprintf(buffer, sizeof(buffer), "Atomic Number: %d  |  Category: %s", 
              currentElement, getCategoryString(elemData.category).c_str());
-    if (atomicNumberLabel) atomicNumberLabel->setText(buffer);
+    if (atomicNumberLabel) atomicNumberLabel->setText(VSTGUI::UTF8String(buffer));
     
     // Description
-    if (descriptionLabel) descriptionLabel->setText(data.description);
+    if (descriptionLabel) descriptionLabel->setText(VSTGUI::UTF8String(data.description));
     
     // Signature FX
     snprintf(buffer, sizeof(buffer), "Signature FX: %s", data.signatureFx);
-    if (signatureFxLabel) signatureFxLabel->setText(buffer);
+    if (signatureFxLabel) signatureFxLabel->setText(VSTGUI::UTF8String(buffer));
     
     // Human feel
     snprintf(buffer, sizeof(buffer), "Human Feel: %s", data.humanFeel);
-    if (humanFeelLabel) humanFeelLabel->setText(buffer);
+    if (humanFeelLabel) humanFeelLabel->setText(VSTGUI::UTF8String(buffer));
     
     // Orchestral color
     snprintf(buffer, sizeof(buffer), "Orchestral Color: %s", data.orchestralColor);
-    if (orchestralColorLabel) orchestralColorLabel->setText(buffer);
+    if (orchestralColorLabel) orchestralColorLabel->setText(VSTGUI::UTF8String(buffer));
     
     // DSP Mapping
     snprintf(buffer, sizeof(buffer), "DSP Mapping: %s", data.dspMapping);
-    if (dspMappingLabel) dspMappingLabel->setText(buffer);
+    if (dspMappingLabel) dspMappingLabel->setText(VSTGUI::UTF8String(buffer));
     
     // Update knob labels with element-specific info
     if (massKnob) massKnob->setAccessibilityName(std::string(data.name) + " Mass");
@@ -185,151 +184,131 @@ void ElementDetailView::updateContent() {
     if (radianceKnob) radianceKnob->setAccessibilityName(std::string(data.name) + " Radiance");
 }
 
-std::string ElementDetailView::getCategoryString(ElementCategory cat) {
+std::string ElementDetailView::getCategoryString(VSTGUI::ElementCategory cat) {
     switch (cat) {
-        case ElementCategory::AlkaliMetal: return "Alkali Metal";
-        case ElementCategory::AlkalineEarthMetal: return "Alkaline Earth Metal";
-        case ElementCategory::TransitionMetal: return "Transition Metal";
-        case ElementCategory::PostTransitionMetal: return "Post-Transition Metal";
-        case ElementCategory::Metalloid: return "Metalloid";
-        case ElementCategory::Nonmetal: return "Nonmetal";
-        case ElementCategory::Halogen: return "Halogen";
-        case ElementCategory::NobleGas: return "Noble Gas";
-        case ElementCategory::Lanthanide: return "Lanthanide";
-        case ElementCategory::Actinide: return "Actinide";
+        case VSTGUI::ElementCategory::AlkaliMetal: return "Alkali Metal";
+        case VSTGUI::ElementCategory::AlkalineEarthMetal: return "Alkaline Earth Metal";
+        case VSTGUI::ElementCategory::TransitionMetal: return "Transition Metal";
+        case VSTGUI::ElementCategory::PostTransitionMetal: return "Post-Transition Metal";
+        case VSTGUI::ElementCategory::Metalloid: return "Metalloid";
+        case VSTGUI::ElementCategory::Nonmetal: return "Nonmetal";
+        case VSTGUI::ElementCategory::Halogen: return "Halogen";
+        case VSTGUI::ElementCategory::NobleGas: return "Noble Gas";
+        case VSTGUI::ElementCategory::Lanthanide: return "Lanthanide";
+        case VSTGUI::ElementCategory::Actinide: return "Actinide";
     }
     return "Unknown";
 }
 
 void ElementDetailView::createLabels() {
-    // Name label
-    nameLabel = std::make_unique<VSTGUI::CTextLabel>(
-        VSTGUI::CRect(20, 20, 580, 50), ""
-    );
+    VSTGUI::CRect viewSize = getViewSize();
+    int32_t margin = 20;
+    int32_t lineHeight = 28;
+    int32_t currentY = margin;
+    int32_t labelWidth = viewSize.getWidth() - 2 * margin;
+    
+    // Fonts
+    VSTGUI::CFontRef titleFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace));
+    VSTGUI::CFontRef labelFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14));
+    VSTGUI::CFontRef smallFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12));
+    
+    // Name and symbol
+    nameLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 30), VSTGUI::UTF8String(""));
+    nameLabel->setFont(titleFont);
     nameLabel->setFontColor(textColor);
-    nameLabel->setFont(VSTGUI::CFontDesc("Arial", 20, VSTGUI::kBoldFace));
-    nameLabel->setTransparent(true);
     addView(nameLabel.get());
+    currentY += 35;
     
     // Atomic number and category
-    atomicNumberLabel = std::make_unique<VSTGUI::CTextLabel>(
-        VSTGUI::CRect(20, 50, 580, 70), ""
-    );
+    atomicNumberLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    atomicNumberLabel->setFont(labelFont);
     atomicNumberLabel->setFontColor(secondaryTextColor);
-    atomicNumberLabel->setFont(VSTGUI::CFontDesc("Arial", 12));
-    atomicNumberLabel->setTransparent(true);
     addView(atomicNumberLabel.get());
+    currentY += lineHeight + 5;
     
     // Description
-    descriptionLabel = std::make_unique<VSTGUI::CTextLabel>(
-        VSTGUI::CRect(20, 90, 580, 130), ""
-    );
+    descriptionLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 60), VSTGUI::UTF8String(""));
+    descriptionLabel->setFont(smallFont);
     descriptionLabel->setFontColor(textColor);
-    descriptionLabel->setFont(VSTGUI::CFontDesc("Arial", 13));
-    descriptionLabel->setTransparent(true);
-    descriptionLabel->setStyle(VSTGUI::CTextLabel::kMultiLine);
     addView(descriptionLabel.get());
+    currentY += 65;
     
     // Signature FX
-    signatureFxLabel = std::make_unique<VSTGUI::CTextLabel>(
-        VSTGUI::CRect(20, 140, 580, 160), ""
-    );
+    signatureFxLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    signatureFxLabel->setFont(smallFont);
     signatureFxLabel->setFontColor(accentColor);
-    signatureFxLabel->setFont(VSTGUI::CFontDesc("Arial", 12, VSTGUI::kBoldFace));
-    signatureFxLabel->setTransparent(true);
     addView(signatureFxLabel.get());
+    currentY += lineHeight;
     
     // Human feel
-    humanFeelLabel = std::make_unique<VSTGUI::CTextLabel>(
-        VSTGUI::CRect(20, 170, 580, 190), ""
-    );
+    humanFeelLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    humanFeelLabel->setFont(smallFont);
     humanFeelLabel->setFontColor(secondaryTextColor);
-    humanFeelLabel->setFont(VSTGUI::CFontDesc("Arial", 12));
-    humanFeelLabel->setTransparent(true);
     addView(humanFeelLabel.get());
+    currentY += lineHeight;
     
     // Orchestral color
-    orchestralColorLabel = std::make_unique<VSTGUI::CTextLabel>(
-        VSTGUI::CRect(20, 200, 580, 220), ""
-    );
+    orchestralColorLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    orchestralColorLabel->setFont(smallFont);
     orchestralColorLabel->setFontColor(secondaryTextColor);
-    orchestralColorLabel->setFont(VSTGUI::CFontDesc("Arial", 12));
-    orchestralColorLabel->setTransparent(true);
     addView(orchestralColorLabel.get());
+    currentY += lineHeight;
     
     // DSP Mapping
-    dspMappingLabel = std::make_unique<VSTGUI::CTextLabel>(
-        VSTGUI::CRect(20, 230, 580, 270), ""
-    );
-    dspMappingLabel->setFontColor(VSTGUI::CColor(0x88, 0xCC, 0x88, 0xFF));
-    dspMappingLabel->setFont(VSTGUI::CFontDesc("Arial", 11));
-    dspMappingLabel->setTransparent(true);
-    dspMappingLabel->setStyle(VSTGUI::CTextLabel::kMultiLine);
+    dspMappingLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 60), VSTGUI::UTF8String(""));
+    dspMappingLabel->setFont(smallFont);
+    dspMappingLabel->setFontColor(accentColor);
     addView(dspMappingLabel.get());
+    currentY += 70;
 }
 
 void ElementDetailView::createKnobs() {
+    // Enlarged macro knobs for the element
     int32_t knobSize = 80;
-    int32_t startX = 620;
-    int32_t startY = 100;
-    int32_t spacing = 100;
+    int32_t startX = 20;
+    int32_t startY = 450;
+    int32_t spacing = 10;
     
-    // Mass knob
     massKnob = std::make_unique<KnobControl>(
-        VSTGUI::CRect(startX, startY, startX + knobSize, startY + knobSize),
+        VSTGUI::CRect(startX, startY, startX + 80, startY + 80),
         controlListener, 2, "Mass"
     );
     massKnob->setValueNormalized(0.5f);
     massKnob->setShowValue(true);
+    massKnob->setValueFormat(KnobControl::ValueFormat::Linear);
     addView(massKnob.get());
     
-    // Reactivity knob
     reactivityKnob = std::make_unique<KnobControl>(
-        VSTGUI::CRect(startX + spacing, startY, startX + spacing + knobSize, startY + knobSize),
+        VSTGUI::CRect(startX + 90, startY, startX + 170, startY + 80),
         controlListener, 3, "Reactivity"
     );
     reactivityKnob->setValueNormalized(0.5f);
     reactivityKnob->setShowValue(true);
+    reactivityKnob->setValueFormat(KnobControl::ValueFormat::Linear);
     addView(reactivityKnob.get());
     
-    // State knob
     stateKnob = std::make_unique<KnobControl>(
-        VSTGUI::CRect(startX, startY + spacing, startX + knobSize, startY + spacing + knobSize),
+        VSTGUI::CRect(startX + 180, startY, startX + 260, startY + 80),
         controlListener, 4, "State"
     );
     stateKnob->setValueNormalized(0.5f);
     stateKnob->setShowValue(true);
+    stateKnob->setValueFormat(KnobControl::ValueFormat::Linear);
     addView(stateKnob.get());
     
-    // Radiance knob
     radianceKnob = std::make_unique<KnobControl>(
-        VSTGUI::CRect(startX + spacing, startY + spacing, startX + spacing + knobSize, startY + spacing + knobSize),
+        VSTGUI::CRect(startX + 270, startY, startX + 350, startY + 80),
         controlListener, 5, "Radiance"
     );
     radianceKnob->setValueNormalized(0.5f);
     radianceKnob->setShowValue(true);
+    radianceKnob->setValueFormat(KnobControl::ValueFormat::Linear);
     addView(radianceKnob.get());
 }
 
 void ElementDetailView::layoutContent() {
-    VSTGUI::CRect bounds = getViewSize();
-    // Layout handled by setViewSize on child views
-}
-
-void ElementDetailView::draw(VSTGUI::CDrawContext* context) {
-    // Draw background
-    VSTGUI::CRect rect = getViewSize();
-    context->setFillColor(backgroundColor);
-    context->fillRect(rect);
-    
-    // Draw separator line
-    context->setFrameColor(VSTGUI::CColor(0x2A, 0x2A, 0x2E, 0xFF));
-    context->setLineWidth(1);
-    context->moveTo(VSTGUI::CPoint(600, 20));
-    context->lineTo(VSTGUI::CPoint(600, rect.getHeight() - 20));
-    context->strokePath();
-    
-    VSTGUI::CViewContainer::draw(context);
+    // Labels are already positioned in createLabels
+    // Knobs are positioned in createKnobs
 }
 
 } // namespace PeriodicInstruments

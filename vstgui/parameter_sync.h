@@ -6,7 +6,7 @@
 
 #include <cframe.h>
 #include <controls/ccontrol.h>
-#include <icontrollistener.h>
+#include <icontrollistener.h>
 
 #include <array>
 #include <atomic>
@@ -17,7 +17,6 @@
 namespace PeriodicInstruments {
 
 // Parameter IDs (must match Rust side - PeriodicInstrumentsParams)
-// 0: Master Gain, 1: Element Selector, 2: Mass, 3: Reactivity, 4: State, 5: Radiance
 enum ParameterID : int32_t {
     kParamMasterGain      = 0,
     kParamElementSelector = 1,
@@ -41,31 +40,43 @@ public:
     // Push from audio thread (lock-free friendly)
     void pushFromAudio(int32_t paramID, float normalizedValue) {
         ParameterChange change{paramID, normalizedValue, false, false};
+        std::lock_guard<std::mutex> lock(mutex);
         queue.push(change);
     }
     
     // Push from UI thread
     void pushFromUI(int32_t paramID, float normalizedValue, bool beginEdit, bool endEdit) {
         ParameterChange change{paramID, normalizedValue, beginEdit, endEdit};
+        std::lock_guard<std::mutex> lock(mutex);
         queue.push(change);
     }
     
     // Pop from UI thread (process parameter changes from audio)
     bool popFromAudio(ParameterChange& change) {
-        return queue.try_pop(change);
+        std::lock_guard<std::mutex> lock(mutex);
+        if (queue.empty()) return false;
+        change = queue.front();
+        queue.pop();
+        return true;
     }
     
     // Pop from audio thread (process parameter changes from UI)
     bool popFromUI(ParameterChange& change) {
-        return queue.try_pop(change);
+        std::lock_guard<std::mutex> lock(mutex);
+        if (queue.empty()) return false;
+        change = queue.front();
+        queue.pop();
+        return true;
     }
     
     // Check if queue has items
     bool hasAudioChanges() const {
+        std::lock_guard<std::mutex> lock(mutex);
         return !queue.empty();
     }
     
     bool hasUIChanges() const {
+        std::lock_guard<std::mutex> lock(mutex);
         return !queue.empty();
     }
     

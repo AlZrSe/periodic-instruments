@@ -13,8 +13,7 @@
 #include <controls/ctextlabel.h>
 #include <controls/cbuttons.h>
 #include <controls/ccontrol.h>
-#include <controls/canimknob.h>
-#include <controls/ccommbox.h>
+#include <controls/ccommbox.h>
 
 namespace PeriodicInstruments {
 

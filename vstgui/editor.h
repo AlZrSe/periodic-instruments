@@ -7,7 +7,7 @@
 
 #include <cframe.h>
 #include <controls/ccontrol.h>
-#include <icontrollistener.h>
+#include <controls/icontrollistener.h>
 #include <cviewcontainer.h>
 #include <cdrawcontext.h>
 #include <cpoint.h>
@@ -15,7 +15,7 @@
 #include <cbitmap.h>
 #include <cfont.h>
 #include <ccolor.h>
-#include <ctimer.h>
+#include <cvstguitimer.h>
 #include <platform/iplatformframe.h>
 
 #include <memory>
@@ -185,7 +185,7 @@ private:
     VSTGUI::CControl* focusedControl = nullptr;
     
     // Animation timer for selection highlight
-    std::unique_ptr<VSTGUI::CTimer> highlightTimer;
+    std::unique_ptr<VSTGUI::CVSTGUITimer> highlightTimer;
     bool highlightActive = false;
 };
 
