@@ -1,0 +1,4 @@
+[submodule "vstgui_src"]
+	path = vstgui_src
+	url = https://github.com/steinbergmedia/vstgui.git
+	branch = vstgui4_10
