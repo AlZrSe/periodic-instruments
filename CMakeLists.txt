@@ -62,6 +62,9 @@ set_target_properties(vstgui_static PROPERTIES
 # Also make VST3 SDK include directory available
 target_include_directories(vstgui_static INTERFACE ${VST3_SDK}/public.sdk/source)
 
+# Add our editor subdirectory (builds periodic_instruments_editor target)
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/vstgui")
+
 # Output info for build.rs
 message(STATUS "VSTGUI_SOURCE_DIR: ${VSTGUI_SOURCE_DIR}")
 message(STATUS "VSTGUI_INCLUDE_DIR: ${VSTGUI_SOURCE_DIR}/lib/vstgui4")
@@ -69,7 +72,7 @@ message(STATUS "VST3_SDK: ${VST3_SDK}")
 
 # Export for consumption by build.rs
 configure_file(
-    "${CMAKE_CURRENT_BINARY_DIR}/vstgui-config.cmake.in"
+    "${CMAKE_CURRENT_SOURCE_DIR}/vstgui-config.cmake.in"
     "${CMAKE_CURRENT_BINARY_DIR}/vstgui-config.cmake"
     @ONLY
 )

@@ -2,7 +2,9 @@
 # Builds the C++ editor code that wraps VSTGUI
 
 cmake_minimum_required(VERSION 3.20)
-project(PeriodicInstrumentsEditor LANGUAGES CXX)
+
+# Note: This is included as a subdirectory, so no project() call needed
+# The parent project is PeriodicInstrumentsVSTGUI
 
 # Set C++ standard
 set(CMAKE_CXX_STANDARD 17)
@@ -20,12 +22,6 @@ if(WIN32)
 elseif(APPLE)
     set(CMAKE_MACOSX_RPATH ON)
 endif()
-
-# Include VSTGUI headers
-target_include_directories(${PROJECT_NAME} PRIVATE
-    ${VSTGUI_SOURCE_DIR}/lib/vstgui4
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
 
 # Source files
 set(EDITOR_SOURCES
@@ -52,10 +48,17 @@ set(EDITOR_HEADERS
 # Create static library
 add_library(periodic_instruments_editor STATIC ${EDITOR_SOURCES} ${EDITOR_HEADERS})
 
-# Link against VSTGUI
+# Include VSTGUI headers
+# VSTGUI headers are at ${VST3_SDK}/vstgui4/vstgui/lib/
+target_include_directories(periodic_instruments_editor PRIVATE
+    ${VST3_SDK}/vstgui4/vstgui/lib
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# Link against VSTGUI (targets from SDK: vstgui and vstgui_uidescription)
 target_link_libraries(periodic_instruments_editor PRIVATE
-    vstgui::vstgui
-    vstgui::vstgui_base
+    vstgui
+    vstgui_uidescription
 )
 
 # Platform-specific libraries

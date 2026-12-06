@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include <vstgui4/vstgui/lib/cframe.h>
-#include <vstgui4/vstgui/lib/controls/ccontrol.h>
-#include <vstgui4/vstgui/lib/controls/ccontrolListener.h>
+#include <cframe.h>
+#include <controls/ccontrol.h>
+#include <icontrollistener.h>
 
 #include <array>
 #include <atomic>

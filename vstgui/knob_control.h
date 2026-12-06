@@ -4,14 +4,14 @@
 
 #pragma once
 
-#include <vstgui4/vstgui/lib/controls/ccontrol.h>
-#include <vstgui4/vstgui/lib/cdrawcontext.h>
-#include <vstgui4/vstgui/lib/crect.h>
-#include <vstgui4/vstgui/lib/cpoint.h>
-#include <vstgui4/vstgui/lib/cfont.h>
-#include <vstgui4/vstgui/lib/ccolor.h>
-#include <vstgui4/vstgui/lib/cstring.h>
-#include <vstgui4/vstgui/lib/cbitmap.h>
+#include <controls/ccontrol.h>
+#include <cdrawcontext.h>
+#include <crect.h>
+#include <cpoint.h>
+#include <cfont.h>
+#include <ccolor.h>
+#include <cstring.h>
+#include <cbitmap.h>
 
 #include <string>
 #include <functional>

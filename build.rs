@@ -80,6 +80,14 @@ fn main() {
 
 /// Find VST3 SDK installation
 fn find_vst3_sdk() -> Option<PathBuf> {
+    // 0. Check git submodule first (vst3sdk/)
+    let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let submodule_path = PathBuf::from(&manifest_dir).join("vst3sdk");
+    if submodule_path.exists() && submodule_path.join("public.sdk").exists() {
+        println!("cargo:info=Found VST3 SDK in submodule: {}", submodule_path.display());
+        return Some(submodule_path);
+    }
+
     // 1. Check environment variable
     if let Ok(sdk) = env::var("VST3_SDK") {
         let path = PathBuf::from(&sdk);

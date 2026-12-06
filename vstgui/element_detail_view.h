@@ -4,17 +4,17 @@
 
 #pragma once
 
-#include <vstgui4/vstgui/lib/cviewcontainer.h>
-#include <vstgui4/vstgui/lib/cdrawcontext.h>
-#include <vstgui4/vstgui/lib/cpoint.h>
-#include <vstgui4/vstgui/lib/crect.h>
-#include <vstgui4/vstgui/lib/cfont.h>
-#include <vstgui4/vstgui/lib/ccolor.h>
-#include <vstgui4/vstgui/lib/cstring.h>
-#include <vstgui4/vstgui/lib/controls/ctextlabel.h>
-#include <vstgui4/vstgui/lib/controls/cbutton.h>
-#include <vstgui4/vstgui/lib/controls/ccontrol.h>
-#include <vstgui4/vstgui/lib/controls/ccontrolListener.h>
+#include <cviewcontainer.h>
+#include <cdrawcontext.h>
+#include <cpoint.h>
+#include <crect.h>
+#include <cfont.h>
+#include <ccolor.h>
+#include <cstring.h>
+#include <controls/ctextlabel.h>
+#include <controls/cbuttons.h>
+#include <controls/ccontrol.h>
+#include <icontrollistener.h>
 
 #include <string>
 #include <memory>

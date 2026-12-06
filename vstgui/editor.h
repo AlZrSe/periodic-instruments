@@ -5,18 +5,18 @@
 
 #pragma once
 
-#include <vstgui4/vstgui/lib/cframe.h>
-#include <vstgui4/vstgui/lib/controls/ccontrol.h>
-#include <vstgui4/vstgui/lib/controls/ccontrolListener.h>
-#include <vstgui4/vstgui/lib/cviewcontainer.h>
-#include <vstgui4/vstgui/lib/cdrawcontext.h>
-#include <vstgui4/vstgui/lib/cpoint.h>
-#include <vstgui4/vstgui/lib/crect.h>
-#include <vstgui4/vstgui/lib/cbitmap.h>
-#include <vstgui4/vstgui/lib/cfont.h>
-#include <vstgui4/vstgui/lib/ccolor.h>
-#include <vstgui4/vstgui/lib/ctimer.h>
-#include <vstgui4/vstgui/lib/platform/iplatformframe.h>
+#include <cframe.h>
+#include <controls/ccontrol.h>
+#include <icontrollistener.h>
+#include <cviewcontainer.h>
+#include <cdrawcontext.h>
+#include <cpoint.h>
+#include <crect.h>
+#include <cbitmap.h>
+#include <cfont.h>
+#include <ccolor.h>
+#include <ctimer.h>
+#include <platform/iplatformframe.h>
 
 #include <memory>
 #include <array>
