@@ -184,18 +184,18 @@ void ElementDetailView::updateContent() {
     if (radianceKnob) radianceKnob->setAccessibilityName(std::string(data.name) + " Radiance");
 }
 
-std::string ElementDetailView::getCategoryString(VSTGUI::ElementCategory cat) {
+std::string ElementDetailView::getCategoryString(PeriodicInstruments::ElementCategory cat) {
     switch (cat) {
-        case VSTGUI::ElementCategory::AlkaliMetal: return "Alkali Metal";
-        case VSTGUI::ElementCategory::AlkalineEarthMetal: return "Alkaline Earth Metal";
-        case VSTGUI::ElementCategory::TransitionMetal: return "Transition Metal";
-        case VSTGUI::ElementCategory::PostTransitionMetal: return "Post-Transition Metal";
-        case VSTGUI::ElementCategory::Metalloid: return "Metalloid";
-        case VSTGUI::ElementCategory::Nonmetal: return "Nonmetal";
-        case VSTGUI::ElementCategory::Halogen: return "Halogen";
-        case VSTGUI::ElementCategory::NobleGas: return "Noble Gas";
-        case VSTGUI::ElementCategory::Lanthanide: return "Lanthanide";
-        case VSTGUI::ElementCategory::Actinide: return "Actinide";
+        case PeriodicInstruments::ElementCategory::AlkaliMetal: return "Alkali Metal";
+        case PeriodicInstruments::ElementCategory::AlkalineEarthMetal: return "Alkaline Earth Metal";
+        case PeriodicInstruments::ElementCategory::TransitionMetal: return "Transition Metal";
+        case PeriodicInstruments::ElementCategory::PostTransitionMetal: return "Post-Transition Metal";
+        case PeriodicInstruments::ElementCategory::Metalloid: return "Metalloid";
+        case PeriodicInstruments::ElementCategory::Nonmetal: return "Nonmetal";
+        case PeriodicInstruments::ElementCategory::Halogen: return "Halogen";
+        case PeriodicInstruments::ElementCategory::NobleGas: return "Noble Gas";
+        case PeriodicInstruments::ElementCategory::Lanthanide: return "Lanthanide";
+        case PeriodicInstruments::ElementCategory::Actinide: return "Actinide";
     }
     return "Unknown";
 }

@@ -46,7 +46,6 @@ void PresetBrowserView::createPlaceholderUI() {
     auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 20, 400, 50), VSTGUI::UTF8String("Preset Browser"));
     title->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace)));
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
-    title->setTransparent(true);
     addView(title);
     
     // Placeholder text
@@ -54,7 +53,6 @@ void PresetBrowserView::createPlaceholderUI() {
     auto placeholderLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 60, 600, 300), VSTGUI::UTF8String(placeholder));
     placeholderLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14)));
     placeholderLabel->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
-    placeholderLabel->setTransparent(true);
     addView(placeholderLabel);
 }
 

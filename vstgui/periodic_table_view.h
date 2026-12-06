@@ -12,7 +12,7 @@
 #include <ccolor.h>
 #include <cstring.h>
 #include <controls/ccontrol.h>
-#include <icontrollistener.h>
+#include <controls/icontrollistener.h>
 
 #include <array>
 #include <vector>
@@ -53,16 +53,16 @@ struct ElementData {
 };
 
 // Periodic table view class
-class PeriodicTableView final : public VSTGUI::CView, public VSTGUI::CControlListener {
+class PeriodicTableView final : public VSTGUI::CView {
 public:
     explicit PeriodicTableView(const VSTGUI::CRect& size);
     ~PeriodicTableView() override;
     
     // CView overrides
     void draw(VSTGUI::CDrawContext* context) override;
-    void onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
-    void onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
-    void onMouseExited(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
+    VSTGUI::CMouseEventResult onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
+    VSTGUI::CMouseEventResult onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
+    VSTGUI::CMouseEventResult onMouseExited(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
     bool onKeyDown(VSTGUI::VstKeyCode& keyCode) override;
     void setViewSize(const VSTGUI::CRect& rect) override;
     

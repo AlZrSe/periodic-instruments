@@ -155,7 +155,7 @@ void PeriodicTableView::draw(VSTGUI::CDrawContext* context) {
         drawCell(context, cellRect, element, selected, hovered);
         
         // Draw focus ring
-        if (focused && hasFocus()) {
+        if (focused) {
             context->setFrameColor(focusColor);
             context->setLineWidth(2);
             context->drawRect(cellRect);
@@ -178,7 +178,7 @@ void PeriodicTableView::draw(VSTGUI::CDrawContext* context) {
         drawCell(context, cellRect, element, selected, hovered);
         
         // Draw focus ring
-        if (focused && hasFocus()) {
+        if (focused) {
             context->setFrameColor(focusColor);
             context->setLineWidth(2);
             context->drawRect(cellRect);
@@ -186,31 +186,32 @@ void PeriodicTableView::draw(VSTGUI::CDrawContext* context) {
     }
 }
 
-void PeriodicTableView::onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+VSTGUI::CMouseEventResult PeriodicTableView::onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
     uint8_t element = hitTest(where);
     if (element > 0) {
         setSelectedElement(element);
         focusedElement = element;
-        if (controlListener) {
-            controlListener->valueChanged(this);
-        }
+        invalid();
+        return VSTGUI::kMouseEventHandled;
     }
-    invalid();
+    return VSTGUI::kMouseEventNotHandled;
 }
 
-void PeriodicTableView::onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+VSTGUI::CMouseEventResult PeriodicTableView::onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
     uint8_t element = hitTest(where);
     if (element != hoveredElement) {
         hoveredElement = element;
         invalid();
     }
+    return VSTGUI::kMouseEventNotHandled;
 }
 
-void PeriodicTableView::onMouseExited(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+VSTGUI::CMouseEventResult PeriodicTableView::onMouseExited(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
     if (hoveredElement != 0) {
         hoveredElement = 0;
         invalid();
     }
+    return VSTGUI::kMouseEventNotHandled;
 }
 
 bool PeriodicTableView::onKeyDown(VSTGUI::VstKeyCode& keyCode) {
@@ -218,44 +219,41 @@ bool PeriodicTableView::onKeyDown(VSTGUI::VstKeyCode& keyCode) {
     bool handled = false;
     
     switch (keyCode.virt) {
-        case VSTGUI::VKEY_LEFT:
+        case VKEY_LEFT:
             newElement = navigateLeft(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_RIGHT:
+        case VKEY_RIGHT:
             newElement = navigateRight(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_UP:
+        case VKEY_UP:
             newElement = navigateUp(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_DOWN:
+        case VKEY_DOWN:
             newElement = navigateDown(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_HOME:
+        case VKEY_HOME:
             newElement = navigateHome(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_END:
+        case VKEY_END:
             newElement = navigateEnd(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_PAGE_UP:
+        case VKEY_PAGE_UP:
             newElement = navigatePageUp(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_PAGE_DOWN:
+        case VKEY_PAGE_DOWN:
             newElement = navigatePageDown(focusedElement);
             handled = true;
             break;
-        case VSTGUI::VKEY_RETURN:
-        case VSTGUI::VKEY_SPACE:
+        case VKEY_RETURN:
+        case VKEY_SPACE:
             setSelectedElement(focusedElement);
-            if (controlListener) {
-                controlListener->valueChanged(this);
-            }
             handled = true;
             break;
         default:
@@ -455,17 +453,17 @@ void PeriodicTableView::drawHydrogenDualModeIndicator(VSTGUI::CDrawContext* cont
     // Draw "A/H" text
     context->setFont(numberFont.get());
     context->setFontColor(indicatorColor);
-    VSTGUI::CString ahText("A/H");
-    context->drawString(ahText, indicatorRect, VSTGUI::kCenterText);
+    VSTGUI::UTF8String ahText("A/H");
+    context->drawString(ahText, indicatorRect, VSTGUI::CHoriTxtAlign::kCenterText);
 }
 
 void PeriodicTableView::drawElementSymbol(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, const ElementData& element, bool selected) {
     context->setFont(symbolFont.get());
     context->setFontColor(selected ? textColorSelected : textColorNormal);
     
-    VSTGUI::CString symbol(element.symbol);
+    VSTGUI::UTF8String symbol(element.symbol);
     VSTGUI::CRect textRect = rect;
-    context->drawString(symbol, textRect, VSTGUI::kCenterText);
+    context->drawString(symbol, textRect, VSTGUI::CHoriTxtAlign::kCenterText);
 }
 
 void PeriodicTableView::drawAtomicNumber(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, uint8_t atomicNumber, bool selected) {
@@ -474,7 +472,7 @@ void PeriodicTableView::drawAtomicNumber(VSTGUI::CDrawContext* context, const VS
     
     char numStr[4];
     snprintf(numStr, sizeof(numStr), "%d", atomicNumber);
-    VSTGUI::CString numStrObj(numStr);
+    VSTGUI::UTF8String numStrObj(numStr);
     
     VSTGUI::CRect numRect(
         rect.left + 3,
@@ -482,7 +480,7 @@ void PeriodicTableView::drawAtomicNumber(VSTGUI::CDrawContext* context, const VS
         rect.right - 2,
         rect.top + 14
     );
-    context->drawString(numStrObj, numRect, VSTGUI::kLeftText);
+    context->drawString(numStrObj, numRect, VSTGUI::CHoriTxtAlign::kLeftText);
 }
 
 void PeriodicTableView::drawFBlockLabels(VSTGUI::CDrawContext* context) {
@@ -490,24 +488,24 @@ void PeriodicTableView::drawFBlockLabels(VSTGUI::CDrawContext* context) {
     context->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     
     // Lanthanides label
-    VSTGUI::CString lan("Lanthanides");
+    VSTGUI::UTF8String lan("Lanthanides");
     VSTGUI::CRect lanRect(
         cachedLayout.left,
         cachedLayout.fBlockTop,
         cachedLayout.left + 2 * cachedLayout.cellSize - 4,
         cachedLayout.fBlockTop + cachedLayout.cellSize
     );
-    context->drawString(lan, lanRect, VSTGUI::kLeftText | VSTGUI::kCenterText);
+    context->drawString(lan, lanRect, VSTGUI::CHoriTxtAlign::kLeftText);
     
     // Actinides label
-    VSTGUI::CString act("Actinides");
+    VSTGUI::UTF8String act("Actinides");
     VSTGUI::CRect actRect(
         cachedLayout.left,
         cachedLayout.fBlockTop + cachedLayout.cellSize,
         cachedLayout.left + 2 * cachedLayout.cellSize - 4,
         cachedLayout.fBlockTop + 2 * cachedLayout.cellSize
     );
-    context->drawString(act, actRect, VSTGUI::kLeftText | VSTGUI::kCenterText);
+    context->drawString(act, actRect, VSTGUI::CHoriTxtAlign::kLeftText);
 }
 
 const ElementData& PeriodicTableView::getElementData(uint8_t atomicNumber) {

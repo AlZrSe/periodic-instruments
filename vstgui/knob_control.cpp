@@ -5,6 +5,7 @@
 #include "knob_control.h"
 #include <cmath>
 #include <algorithm>
+#include <sstream>
 
 namespace PeriodicInstruments {
 
@@ -44,11 +45,11 @@ void KnobControl::draw(VSTGUI::CDrawContext* context) {
         VSTGUI::CRect rect = getViewSize();
         VSTGUI::CRect nameRect(rect.left, rect.bottom - 20, rect.right, rect.bottom);
         
-        VSTGUI::CFontRef font = VSTGUI::kNormalFontSmall;
+        VSTGUI::CFontRef font = VSTGUI::kNormalFont;
         context->setFont(font);
         context->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
         VSTGUI::UTF8String utf8Name(name.c_str());
-        context->drawString(utf8Name, nameRect, VSTGUI::kCenterText);
+        context->drawString(utf8Name, nameRect, VSTGUI::CHoriTxtAlign::kCenterText);
     }
     
     // Draw value below name if enabled
@@ -56,22 +57,19 @@ void KnobControl::draw(VSTGUI::CDrawContext* context) {
         VSTGUI::CRect rect = getViewSize();
         VSTGUI::CRect valueRect(rect.left, rect.bottom - 40, rect.right, rect.bottom - 20);
         
-        VSTGUI::CFontRef font = VSTGUI::kNormalFontSmall;
+        VSTGUI::CFontRef font = VSTGUI::kNormalFont;
         context->setFont(font);
         context->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
         VSTGUI::UTF8String valueStr(getDisplayString().c_str());
-        context->drawString(valueStr, valueRect, VSTGUI::kCenterText);
+        context->drawString(valueStr, valueRect, VSTGUI::CHoriTxtAlign::kCenterText);
     }
 }
 
 VSTGUI::CMouseEventResult KnobControl::onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
     // Check for modifier keys
-    if (buttons.isShift()) {
-        // Shift = fine adjustment - handled by CKnobBase's zoomFactor
-    }
-    if (buttons.isControl()) {
+    if (buttons.isControlSet()) {
         // Ctrl/Cmd + click = reset to default
-        setValue(defaultValue);
+        setValueNormalized(defaultValue);
         valueChanged();
         return VSTGUI::kMouseEventHandled;
     }
@@ -91,18 +89,18 @@ VSTGUI::CMouseEventResult KnobControl::onMouseCancel() {
     return VSTGUI::CKnob::onMouseCancel();
 }
 
-void KnobControl::onWheel(const VSTGUI::CPoint& where, const VSTGUI::CMouseWheelAxis& axis, float distance, const VSTGUI::CButtonState& buttons) {
-    if (buttons.isShift()) {
+void KnobControl::onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) {
+    if (event.buttons.isShiftSet()) {
         // Fine adjustment with shift+wheel
         float currentValue = getValueNormalized();
         float step = 0.005f; // Fine step
-        float newValue = currentValue + (distance > 0 ? step : -step);
+        float newValue = currentValue + (event.distance > 0 ? step : -step);
         setValueNormalized(std::clamp(newValue, 0.0f, 1.0f));
         valueChanged();
         return;
     }
     
-    VSTGUI::CKnob::onWheel(where, axis, distance, buttons);
+    VSTGUI::CKnob::onMouseWheelEvent(event);
 }
 
 void KnobControl::setViewSize(const VSTGUI::CRect& rect, bool invalid) {
@@ -142,26 +140,26 @@ float KnobControl::plainToNormalized(float plain) const {
 }
 
 VSTGUI::UTF8String KnobControl::getDisplayString() const {
+    std::ostringstream oss;
     switch (valueFormat) {
         case ValueFormat::dB: {
             float plain = getValue();
-            if (plain <= 0.0f) return VSTGUI::UTF8String("-inf dB");
+            if (plain <= 0.0f) {
+                return VSTGUI::UTF8String("-inf dB");
+            }
             float dB = 20.0f * std::log10(plain / 1.0f);
-            char buf[32];
-            snprintf(buf, sizeof(buf), "%.1f dB", dB);
-            return VSTGUI::UTF8String(buf);
+            oss << std::fixed << std::setprecision(1) << dB << " dB";
+            return VSTGUI::UTF8String(oss.str().c_str());
         }
         case ValueFormat::Percentage: {
             int percent = static_cast<int>(std::round(value * 100.0f));
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%d%%", percent);
-            return VSTGUI::UTF8String(buf);
+            oss << percent << "%";
+            return VSTGUI::UTF8String(oss.str().c_str());
         }
         case ValueFormat::Linear:
         default: {
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%.2f", value);
-            return VSTGUI::UTF8String(buf);
+            oss << std::fixed << std::setprecision(2) << value;
+            return VSTGUI::UTF8String(oss.str().c_str());
         }
     }
 }

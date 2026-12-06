@@ -14,7 +14,7 @@
 #include <controls/ctextlabel.h>
 #include <controls/cbuttons.h>
 #include <controls/ccontrol.h>
-#include <icontrollistener.h>
+#include <controls/icontrollistener.h>
 
 #include <string>
 #include <memory>

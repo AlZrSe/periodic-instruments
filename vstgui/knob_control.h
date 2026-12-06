@@ -6,6 +6,7 @@
 
 #include <controls/cknob.h>
 #include <cbitmap.h>
+#include <string>
 
 namespace PeriodicInstruments {
 
@@ -26,7 +27,7 @@ public:
     VSTGUI::CMouseEventResult onMouseUp(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
     VSTGUI::CMouseEventResult onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
     VSTGUI::CMouseEventResult onMouseCancel() override;
-    void onWheel(const VSTGUI::CPoint& where, const VSTGUI::CMouseWheelAxis& axis, float distance, const VSTGUI::CButtonState& buttons) override;
+    void onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) override;
     void setViewSize(const VSTGUI::CRect& rect, bool invalid = true) override;
     void valueChanged() override;
     

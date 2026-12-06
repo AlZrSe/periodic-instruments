@@ -1,13 +1,12 @@
 //
 // Periodic Instruments VSTGUI Editor
 // Main editor class that wraps VSTGUI frame and handles parameter synchronization
+// Uses composition instead of inheriting from CFrame (which is final in VSTGUI 4.10)
 //
 
 #pragma once
 
 #include <cframe.h>
-#include <controls/ccontrol.h>
-#include <controls/icontrollistener.h>
 #include <cviewcontainer.h>
 #include <cdrawcontext.h>
 #include <cpoint.h>
@@ -17,6 +16,15 @@
 #include <ccolor.h>
 #include <cvstguitimer.h>
 #include <platform/iplatformframe.h>
+#include <platform/iplatformframecallback.h>
+#include <vstkeycode.h>
+#include <controls/ccontrol.h>
+#include <controls/icontrollistener.h>
+#include <controls/ctextlabel.h>
+#include <controls/cbuttons.h>
+#include <controls/coptionmenu.h>
+#include <controls/cknob.h>
+#include <cstring.h>
 
 #include <memory>
 #include <array>
@@ -75,23 +83,36 @@ struct EditorConfig {
     double scaleFactor = 1.0;
 };
 
-// Main editor class
-class PeriodicInstrumentsEditor final : public VSTGUI::CFrame, public VSTGUI::IControlListener {
+// Custom view container that handles keyboard events
+class EditorViewContainer final : public VSTGUI::CViewContainer {
+public:
+    EditorViewContainer(const VSTGUI::CRect& size, PeriodicInstrumentsEditor* editor);
+    ~EditorViewContainer() override = default;
+    
+    int32_t onKeyDown(VSTGUI::VstKeyCode& keyCode) override;
+    int32_t onKeyUp(VSTGUI::VstKeyCode& keyCode) override;
+    
+private:
+    PeriodicInstrumentsEditor* editor;
+};
+
+// Main editor class - uses composition instead of inheriting from CFrame
+class PeriodicInstrumentsEditor final : public VSTGUI::IControlListener {
 public:
     // Factory function for VST3
     static PeriodicInstrumentsEditor* create(void* parentWindow, const EditorConfig& config);
     
     // Destructor
-    ~PeriodicInstrumentsEditor() override;
+    ~PeriodicInstrumentsEditor();
     
-    // VSTGUI CFrame overrides
-    bool open(void* parent, VSTGUI::IPlatformFrameCallback* callback) override;
-    void close() override;
-    void setSize(const VSTGUI::CRect& newSize) override;
-    void getSize(VSTGUI::CRect& size) const override;
-    void onWheel(const VSTGUI::CPoint& where, const VSTGUI::CMouseWheelAxis& axis, float distance, const VSTGUI::CButtonState& buttons) override;
-    bool onKeyDown(VSTGUI::VstKeyCode& keyCode) override;
-    bool onKeyUp(VSTGUI::VstKeyCode& keyCode) override;
+    // Frame management
+    bool open(void* parent, VSTGUI::IPlatformFrameCallback* callback);
+    void close();
+    void setSize(const VSTGUI::CRect& newSize);
+    void getSize(VSTGUI::CRect& size) const;
+    void onWheel(const VSTGUI::CPoint& where, const VSTGUI::CMouseWheelAxis& axis, float distance, const VSTGUI::CButtonState& buttons);
+    bool onKeyDown(VSTGUI::VstKeyCode& keyCode);
+    bool onKeyUp(VSTGUI::VstKeyCode& keyCode);
     
     // IControlListener
     void valueChanged(VSTGUI::CControl* pControl) override;
@@ -156,6 +177,8 @@ private:
     
     // Member variables
     EditorConfig config;
+    VSTGUI::CFrame* frame = nullptr;
+    std::unique_ptr<EditorViewContainer> rootView;
     
     // Screen management
     ScreenID currentScreen = kScreenPeriodicTable;

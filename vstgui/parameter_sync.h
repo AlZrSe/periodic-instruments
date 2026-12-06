@@ -6,7 +6,7 @@
 
 #include <cframe.h>
 #include <controls/ccontrol.h>
-#include <icontrollistener.h>
+#include <controls/icontrollistener.h>
 
 #include <array>
 #include <atomic>
@@ -83,7 +83,7 @@ public:
 private:
     // Using a simple lock-free queue (single producer, single consumer per direction)
     // In practice, would use crossbeam-channel or similar
-    std::mutex mutex;
+    mutable std::mutex mutex;
     std::queue<ParameterChange> queue;
 };
 
