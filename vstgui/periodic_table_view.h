@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "vstgui_compat.h"
+
 #include <cview.h>
 #include <cdrawcontext.h>
 #include <cpoint.h>
@@ -63,8 +65,8 @@ public:
     VSTGUI::CMouseEventResult onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
     VSTGUI::CMouseEventResult onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
     VSTGUI::CMouseEventResult onMouseExited(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
-    bool onKeyDown(VSTGUI::VstKeyCode& keyCode) override;
-    void setViewSize(const VSTGUI::CRect& rect) override;
+    int32_t onKeyDown(VstKeyCode& keyCode) override;
+    void setViewSize(const VSTGUI::CRect& rect, bool invalid = true) override;
     
     // Set listener for selection changes
     void setListener(VSTGUI::IControlListener* listener) { controlListener = listener; }
@@ -130,10 +132,10 @@ private:
     LayoutMetrics cachedLayout;
     bool layoutValid = false;
     
-    // Fonts
-    std::shared_ptr<VSTGUI::CFontDesc> symbolFont;
-    std::shared_ptr<VSTGUI::CFontDesc> numberFont;
-    std::shared_ptr<VSTGUI::CFontDesc> labelFont;
+    // Fonts (VSTGUI reference-counted pointers - never delete CFontDesc manually!)
+    VSTGUI::CFontRef symbolFont;
+    VSTGUI::CFontRef numberFont;
+    VSTGUI::CFontRef labelFont;
     
     // Colors
     VSTGUI::CColor backgroundColor;

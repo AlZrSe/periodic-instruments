@@ -31,7 +31,7 @@ pub const PLUGIN_VERSION: &str = "0.1.0";
 pub const PLUGIN_CATEGORY: &str = "Instrument|Synth";
 pub const PLUGIN_UNIQUE_ID: &str = "com.alzrse.periodicinstruments";
 /// FUID: "periodicInstrume" (16 bytes = 128-bit class ID)
-/// Note: moduleinfo.json uses "periodicInstruments\0" (20 bytes) for display; this is the actual 16-byte FUID
+/// moduleinfo.json uses the same 16-byte FUID: 70657269-6f64-6963-496e-737472756d65
 pub const PLUGIN_CLASS_ID: [u8; 16] = [
     0x70, 0x65, 0x72, 0x69, // "peri"
     0x6F, 0x64, 0x69, 0x63, // "odic"
@@ -187,6 +187,19 @@ impl Plugin for PeriodicInstrumentsPlugin {
 
     fn deactivate(&mut self) {
         self.processor = None;
+    }
+
+    fn filter_state(state: &mut nice_plug::prelude::PluginState) {
+        // Handle state migration if needed based on version
+        let current_version = env!("CARGO_PKG_VERSION");
+        if state.version != current_version {
+            tracing::info!(
+                "Migrating plugin state from version {} to {}",
+                state.version,
+                current_version
+            );
+            state.version = current_version.to_string();
+        }
     }
 }
 

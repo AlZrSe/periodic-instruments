@@ -7,6 +7,14 @@
 #include <algorithm>
 #include <sstream>
 #include <iomanip>
+#include <cdrawcontext.h>
+#include <cfont.h>
+#include <ccolor.h>
+#include <cstring.h>
+#include <cdrawdefs.h>
+#include <events.h>
+#include <controls/cknob.h>
+#include <controls/icontrollistener.h>
 
 namespace PeriodicInstruments {
 
@@ -46,8 +54,7 @@ void KnobControl::draw(VSTGUI::CDrawContext* context) {
         VSTGUI::CRect rect = getViewSize();
         VSTGUI::CRect nameRect(rect.left, rect.bottom - 20, rect.right, rect.bottom);
         
-        VSTGUI::CFontRef font = VSTGUI::kNormalFont;
-        context->setFont(font);
+        context->setFont(VSTGUI::kNormalFont);
         context->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
         VSTGUI::UTF8String utf8Name(name.c_str());
         context->drawString(utf8Name, nameRect, VSTGUI::CHoriTxtAlign::kCenterText);
@@ -58,10 +65,9 @@ void KnobControl::draw(VSTGUI::CDrawContext* context) {
         VSTGUI::CRect rect = getViewSize();
         VSTGUI::CRect valueRect(rect.left, rect.bottom - 40, rect.right, rect.bottom - 20);
         
-        VSTGUI::CFontRef font = VSTGUI::kNormalFont;
-        context->setFont(font);
+        context->setFont(VSTGUI::kNormalFont);
         context->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
-        VSTGUI::UTF8String valueStr(getDisplayString().c_str());
+        VSTGUI::UTF8String valueStr = getDisplayString();
         context->drawString(valueStr, valueRect, VSTGUI::CHoriTxtAlign::kCenterText);
     }
 }
@@ -91,11 +97,11 @@ VSTGUI::CMouseEventResult KnobControl::onMouseCancel() {
 }
 
 void KnobControl::onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) {
-    if (event.buttons.isShiftSet()) {
+    // Check for shift modifier (event.modifiers is a VSTGUI::Modifiers struct)
+    if (event.modifiers.has(VSTGUI::ModifierKey::Shift)) {
         // Fine adjustment with shift+wheel
         float currentValue = getValueNormalized();
-        float step = 0.005f; // Fine step
-        float newValue = currentValue + (event.distance > 0 ? step : -step);
+        float newValue = currentValue + (event.deltaY > 0 ? 0.005f : -0.005f);
         setValueNormalized(std::clamp(newValue, 0.0f, 1.0f));
         valueChanged();
         return;
@@ -141,7 +147,7 @@ float KnobControl::plainToNormalized(float plain) const {
 }
 
 VSTGUI::UTF8String KnobControl::getDisplayString() const {
-    std::ostringstream oss;
+    char buffer[64];
     switch (valueFormat) {
         case ValueFormat::dB: {
             float plain = getValue();
@@ -149,18 +155,18 @@ VSTGUI::UTF8String KnobControl::getDisplayString() const {
                 return VSTGUI::UTF8String("-inf dB");
             }
             float dB = 20.0f * std::log10(plain / 1.0f);
-            oss << std::fixed << std::setprecision(1) << dB << " dB";
-            return VSTGUI::UTF8String(oss.str().c_str());
+            snprintf(buffer, sizeof(buffer), "%.1f dB", dB);
+            return VSTGUI::UTF8String(buffer);
         }
         case ValueFormat::Percentage: {
             int percent = static_cast<int>(std::round(value * 100.0f));
-            oss << percent << "%";
-            return VSTGUI::UTF8String(oss.str().c_str());
+            snprintf(buffer, sizeof(buffer), "%d%%", percent);
+            return VSTGUI::UTF8String(buffer);
         }
         case ValueFormat::Linear:
         default: {
-            oss << std::fixed << std::setprecision(2) << value;
-            return VSTGUI::UTF8String(oss.str().c_str());
+            snprintf(buffer, sizeof(buffer), "%.2f", value);
+            return VSTGUI::UTF8String(buffer);
         }
     }
 }

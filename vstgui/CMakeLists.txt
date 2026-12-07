@@ -16,7 +16,6 @@ set(BUILD_SHARED_LIBS OFF)
 
 # Platform-specific settings
 if(WIN32)
-    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     add_compile_definitions(VSTGUI_WIN32_DPI_AWARE=1)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 elseif(APPLE)
@@ -47,6 +46,20 @@ set(EDITOR_HEADERS
 
 # Create static library
 add_library(periodic_instruments_editor STATIC ${EDITOR_SOURCES} ${EDITOR_HEADERS})
+
+# CRITICAL: use the exact same compile definitions as the VSTGUI library itself.
+# VSTGUI applies these PRIVATE to its own target, so they don't propagate through
+# target_link_libraries. Mismatched definitions (DEBUG/NDEBUG, VSTGUI_LIVE_EDITING,
+# VSTGUI_ENABLE_DEPRECATED_METHODS, ...) change class layouts and vtables between
+# vstgui.lib and this library, which causes crashes at runtime.
+# VSTGUI_COMPILE_DEFINITIONS is a global cache variable (starts with the PRIVATE keyword).
+if(DEFINED VSTGUI_COMPILE_DEFINITIONS)
+    target_compile_definitions(periodic_instruments_editor ${VSTGUI_COMPILE_DEFINITIONS})
+endif()
+# Match VSTGUI's global compiler flags for correct UTF-8 literals and conformance
+if(MSVC)
+    target_compile_options(periodic_instruments_editor PRIVATE /utf-8 /Zc:__cplusplus /permissive-)
+endif()
 
 # Include VSTGUI headers
 # VSTGUI headers are at ${VST3_SDK}/vstgui4/vstgui/lib/

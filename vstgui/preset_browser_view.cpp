@@ -38,20 +38,20 @@ void PresetBrowserView::createPlaceholderUI() {
     int32_t labelWidth = viewSize.getWidth() - 2 * margin;
     
     // Fonts
-    VSTGUI::CFontRef titleFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace));
-    VSTGUI::CFontRef labelFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14));
-    VSTGUI::CFontRef smallFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12));
+    VSTGUI::CFontRef titleFont = VSTGUI::kNormalFontBig;
+    VSTGUI::CFontRef labelFont = VSTGUI::kNormalFont;
+    VSTGUI::CFontRef smallFont = VSTGUI::kNormalFontSmall;
     
     // Title
     auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 20, 400, 50), VSTGUI::UTF8String("Preset Browser"));
-    title->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace)));
+    title->setFont(VSTGUI::kNormalFontVeryBig);
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     addView(title);
     
     // Placeholder text
     VSTGUI::UTF8String placeholder = "Preset browser coming soon...\n\nThis will include:\n• Factory presets per element\n• User preset save/load\n• Category filtering\n• Search functionality";
     auto placeholderLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 60, 600, 300), VSTGUI::UTF8String(placeholder));
-    placeholderLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14)));
+    placeholderLabel->setFont(VSTGUI::kNormalFont);
     placeholderLabel->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     addView(placeholderLabel);
 }

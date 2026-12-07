@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "vstgui_compat.h"
+
 #include <cframe.h>
 #include <controls/ccontrol.h>
 #include <controls/icontrollistener.h>

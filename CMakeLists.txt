@@ -33,8 +33,12 @@ set(BUILD_SHARED_LIBS OFF)
 
 # Platform-specific settings
 if(WIN32)
-    # Windows: static runtime to avoid CRT conflicts
-    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    # Windows: dynamic runtime (MD) to match Rust standard library
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDebugDLL")
+    else()
+        set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+    endif()
     # High DPI awareness
     add_compile_definitions(VSTGUI_WIN32_DPI_AWARE=1)
 elseif(APPLE)

@@ -36,15 +36,14 @@ fn main() {
     // Set up vst3-sys
     println!("cargo:rustc-cfg=vst3_sdk_found");
 
-    // Build CXX FFI bridge for VSTGUI
-    build_cxx_bridge();
-
     // Build VSTGUI4 via CMake
     build_vstgui();
 
     // Platform-specific linker args
     if cfg!(target_os = "windows") {
         println!("cargo:rustc-link-lib=static=periodic_instruments_editor");
+        println!("cargo:rustc-link-lib=static=vstgui");
+        println!("cargo:rustc-link-lib=static=vstgui_uidescription");
         println!("cargo:rustc-link-lib=user32");
         println!("cargo:rustc-link-lib=gdi32");
         println!("cargo:rustc-link-lib=ole32");
@@ -71,6 +70,14 @@ fn main() {
     let profile = env::var("PROFILE").unwrap_or_else(|_| "release".to_string());
     let out_dir = PathBuf::from(&target_dir).join(&profile);
     println!("cargo:rustc-link-search=native={}", out_dir.display());
+    
+    // VSTGUI library search paths
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let vstgui_lib_dir = manifest_dir.join("target").join("vstgui_build").join(&profile).join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(&profile);
+    println!("cargo:rustc-link-search=native={}", vstgui_lib_dir.display());
+    
+    let vstgui_uidesc_lib_dir = manifest_dir.join("target").join("vstgui_build").join(&profile).join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(&profile);
+    println!("cargo:rustc-link-search=native={}", vstgui_uidesc_lib_dir.display());
 
     // Post-build: create VST3 bundle
     if env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default() != "wasm" {
@@ -236,11 +243,11 @@ fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
   "classes": [
     {{
       "name": "{}",
-      "cid": "70657269-6f64-6963-496e-737472756d656e747300",
+      "cid": "70657269-6f64-6963-496e-737472756d65",
       "category": "Instrument|Synth",
       "version": "{}",
       "vendor": "{}",
-      "sdkVersion": "3.7.0"
+      "sdkVersion": "3.8.1"
     }}
   ]
 }}"#,
@@ -292,11 +299,11 @@ fn create_linux_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
   "classes": [
     {{
       "name": "{}",
-      "cid": "70657269-6f64-6963-496e-737472756d656e747300",
+      "cid": "70657269-6f64-6963-496e-737472756d65",
       "category": "Instrument|Synth",
       "version": "{}",
       "vendor": "{}",
-      "sdkVersion": "3.7.0"
+      "sdkVersion": "3.8.1"
     }}
   ]
 }}"#,
@@ -381,11 +388,11 @@ fn create_macos_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
   "classes": [
     {{
       "name": "{}",
-      "cid": "70657269-6f64-6963-496e-737472756d656e747300",
+      "cid": "70657269-6f64-6963-496e-737472756d65",
       "category": "Instrument|Synth",
       "version": "{}",
       "vendor": "{}",
-      "sdkVersion": "3.7.0"
+      "sdkVersion": "3.8.1"
     }}
   ]
 }}"#,

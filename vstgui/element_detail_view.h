@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "vstgui_compat.h"
+
 #include <cviewcontainer.h>
 #include <cdrawcontext.h>
 #include <cpoint.h>
@@ -15,11 +17,22 @@
 #include <controls/cbuttons.h>
 #include <controls/ccontrol.h>
 #include <controls/icontrollistener.h>
+#include "knob_control.h"
+#include "periodic_table_view.h"
 
 #include <string>
 #include <memory>
 
-#include "knob_control.h"
+// Custom deleter for VSTGUI views that use forget() instead of delete
+template<typename T>
+struct VSTGUICustomDeleter {
+    void operator()(T* ptr) const {
+        if (ptr) ptr->forget();
+    }
+};
+
+template<typename T>
+using VSTGUIUniquePtr = std::unique_ptr<T, VSTGUICustomDeleter<T>>;
 
 namespace PeriodicInstruments {
 
@@ -53,26 +66,28 @@ private:
     void createKnobs();
     void layoutContent();
     
+    std::string getCategoryString(ElementCategory cat);
+    
     // Element data
     uint8_t currentElement = 1;
     VSTGUI::IControlListener* controlListener = nullptr;
     
     // UI elements
-    std::unique_ptr<VSTGUI::CTextLabel> nameLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> symbolLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> atomicNumberLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> categoryLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> descriptionLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> signatureFxLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> humanFeelLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> orchestralColorLabel;
-    std::unique_ptr<VSTGUI::CTextLabel> dspMappingLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> nameLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> symbolLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> atomicNumberLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> categoryLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> descriptionLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> signatureFxLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> humanFeelLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> orchestralColorLabel;
+    VSTGUIUniquePtr<VSTGUI::CTextLabel> dspMappingLabel;
     
     // Enlarged macro knobs
-    std::unique_ptr<KnobControl> massKnob;
-    std::unique_ptr<KnobControl> reactivityKnob;
-    std::unique_ptr<KnobControl> stateKnob;
-    std::unique_ptr<KnobControl> radianceKnob;
+    VSTGUIUniquePtr<KnobControl> massKnob;
+    VSTGUIUniquePtr<KnobControl> reactivityKnob;
+    VSTGUIUniquePtr<KnobControl> stateKnob;
+    VSTGUIUniquePtr<KnobControl> radianceKnob;
     
     // Colors
     VSTGUI::CColor backgroundColor;

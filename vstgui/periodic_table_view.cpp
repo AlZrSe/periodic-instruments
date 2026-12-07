@@ -5,12 +5,14 @@
 #include "periodic_table_view.h"
 #include <algorithm>
 #include <cmath>
+#include <vstkeycode.h>
 
 namespace PeriodicInstruments {
 
 // Element data array (indexed by atomic number 1-94)
-// Format: {atomicNumber, symbol, name, category}
-static const ElementData elementDataArray[95] = {
+// Format: {atomicNumber, symbol, name, category} - positions are filled in by
+// initElementPositions() at construction time.
+static ElementData elementDataArray[95] = {
     {0, "", "", ElementCategory::Nonmetal}, // 0: placeholder
     {1, "H", "Hydrogen", ElementCategory::AlkaliMetal},      // 1
     {2, "He", "Helium", ElementCategory::NobleGas},          // 2
@@ -108,6 +110,66 @@ static const ElementData elementDataArray[95] = {
     {94, "Pu", "Plutonium", ElementCategory::Actinide},      // 94
 };
 
+// Compute the position of an element in the periodic table (Z = 1..103 supported)
+static ElementPosition positionForElement(uint8_t z) {
+    ElementPosition pos;
+    
+    // f-block: Lanthanides (57-71) and Actinides (89-103)
+    if (z >= 57 && z <= 71) {
+        pos.isFBlock = true;
+        pos.fBlockRow = 0;
+        pos.fBlockCol = z - 57;
+        pos.period = 6;
+        return pos;
+    }
+    if (z >= 89 && z <= 103) {
+        pos.isFBlock = true;
+        pos.fBlockRow = 1;
+        pos.fBlockCol = z - 89;
+        pos.period = 7;
+        return pos;
+    }
+    
+    // Main table
+    if (z == 1) { pos.group = 1; pos.period = 1; }          // H
+    else if (z == 2) { pos.group = 18; pos.period = 1; }    // He
+    else if (z <= 10) {                                     // Period 2: Li..Ne
+        pos.period = 2;
+        pos.group = (z <= 4) ? (z - 2) : (z + 8);
+    } else if (z <= 18) {                                   // Period 3: Na..Ar
+        pos.period = 3;
+        pos.group = (z <= 12) ? (z - 10) : z;
+    } else if (z <= 36) {                                   // Period 4: K..Kr
+        pos.period = 4;
+        pos.group = z - 18;
+    } else if (z <= 54) {                                   // Period 5: Rb..Xe
+        pos.period = 5;
+        pos.group = z - 36;
+    } else if (z <= 56) {                                   // Period 6: Cs, Ba
+        pos.period = 6;
+        pos.group = z - 54;
+    } else if (z <= 86) {                                   // Period 6: Hf..Rn
+        pos.period = 6;
+        pos.group = z - 68;
+    } else if (z <= 88) {                                   // Period 7: Fr, Ra
+        pos.period = 7;
+        pos.group = z - 86;
+    } else {                                               // Period 7: Rf..
+        pos.period = 7;
+        pos.group = z - 100;
+    }
+    return pos;
+}
+
+static void initElementPositions() {
+    static bool initialized = false;
+    if (initialized) return;
+    for (uint8_t z = 1; z <= 94; ++z) {
+        elementDataArray[z].position = positionForElement(z);
+    }
+    initialized = true;
+}
+
 PeriodicTableView::PeriodicTableView(const VSTGUI::CRect& size)
     : VSTGUI::CView(size)
     , backgroundColor(0x12, 0x12, 0x16, 0xFF)
@@ -119,12 +181,15 @@ PeriodicTableView::PeriodicTableView(const VSTGUI::CRect& size)
     
     setMouseEnabled(true);
     setMouseableArea(size);
-    setWantFocus(true);
     
-    // Create fonts
-    symbolFont = std::make_shared<VSTGUI::CFontDesc>("Arial", 16, VSTGUI::kBoldFace);
-    numberFont = std::make_shared<VSTGUI::CFontDesc>("Arial", 10);
-    labelFont = std::make_shared<VSTGUI::CFontDesc>("Arial", 12);
+    // Use VSTGUI's global fonts - they are initialized by VSTGUI::init() and
+    // managed by VSTGUI itself (no ownership issues).
+    symbolFont = VSTGUI::kNormalFontBig;
+    numberFont = VSTGUI::kNormalFontSmaller;
+    labelFont = VSTGUI::kNormalFontSmall;
+
+    // Fill in the periodic table positions (group/period/f-block) once
+    initElementPositions();
     
     recalculateLayout();
 }
@@ -214,7 +279,7 @@ VSTGUI::CMouseEventResult PeriodicTableView::onMouseExited(VSTGUI::CPoint& where
     return VSTGUI::kMouseEventNotHandled;
 }
 
-bool PeriodicTableView::onKeyDown(VstKeyCode& keyCode) {
+int32_t PeriodicTableView::onKeyDown(VstKeyCode& keyCode) {
     uint8_t newElement = focusedElement;
     bool handled = false;
     
@@ -243,11 +308,11 @@ bool PeriodicTableView::onKeyDown(VstKeyCode& keyCode) {
             newElement = navigateEnd(focusedElement);
             handled = true;
             break;
-        case VKEY_PAGE_UP:
+        case VKEY_PAGEUP:
             newElement = navigatePageUp(focusedElement);
             handled = true;
             break;
-        case VKEY_PAGE_DOWN:
+        case VKEY_PAGEDOWN:
             newElement = navigatePageDown(focusedElement);
             handled = true;
             break;
@@ -273,8 +338,8 @@ bool PeriodicTableView::onKeyDown(VstKeyCode& keyCode) {
     return handled;
 }
 
-void PeriodicTableView::setViewSize(const VSTGUI::CRect& rect) {
-    VSTGUI::CView::setViewSize(rect);
+void PeriodicTableView::setViewSize(const VSTGUI::CRect& rect, bool invalid) {
+    VSTGUI::CView::setViewSize(rect, invalid);
     setMouseableArea(rect);
     layoutValid = false;
     recalculateLayout();
@@ -451,14 +516,14 @@ void PeriodicTableView::drawHydrogenDualModeIndicator(VSTGUI::CDrawContext* cont
     context->drawEllipse(indicatorRect, VSTGUI::kDrawStroked);
     
     // Draw "A/H" text
-    context->setFont(numberFont.get());
+    context->setFont(numberFont);
     context->setFontColor(indicatorColor);
     VSTGUI::UTF8String ahText("A/H");
     context->drawString(ahText, indicatorRect, VSTGUI::CHoriTxtAlign::kCenterText);
 }
 
 void PeriodicTableView::drawElementSymbol(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, const ElementData& element, bool selected) {
-    context->setFont(symbolFont.get());
+    context->setFont(symbolFont);
     context->setFontColor(selected ? textColorSelected : textColorNormal);
     
     VSTGUI::UTF8String symbol(element.symbol);
@@ -467,7 +532,7 @@ void PeriodicTableView::drawElementSymbol(VSTGUI::CDrawContext* context, const V
 }
 
 void PeriodicTableView::drawAtomicNumber(VSTGUI::CDrawContext* context, const VSTGUI::CRect& rect, uint8_t atomicNumber, bool selected) {
-    context->setFont(numberFont.get());
+    context->setFont(numberFont);
     context->setFontColor(selected ? VSTGUI::CColor(0x14, 0x14, 0x14, 0xFF) : VSTGUI::CColor(0x19, 0x19, 0x1E, 0xFF));
     
     char numStr[4];
@@ -484,7 +549,7 @@ void PeriodicTableView::drawAtomicNumber(VSTGUI::CDrawContext* context, const VS
 }
 
 void PeriodicTableView::drawFBlockLabels(VSTGUI::CDrawContext* context) {
-    context->setFont(labelFont.get());
+    context->setFont(labelFont);
     context->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     
     // Lanthanides label

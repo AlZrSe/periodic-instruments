@@ -184,18 +184,18 @@ void ElementDetailView::updateContent() {
     if (radianceKnob) radianceKnob->setAccessibilityName(std::string(data.name) + " Radiance");
 }
 
-std::string ElementDetailView::getCategoryString(PeriodicInstruments::ElementCategory cat) {
+std::string ElementDetailView::getCategoryString(ElementCategory cat) {
     switch (cat) {
-        case PeriodicInstruments::ElementCategory::AlkaliMetal: return "Alkali Metal";
-        case PeriodicInstruments::ElementCategory::AlkalineEarthMetal: return "Alkaline Earth Metal";
-        case PeriodicInstruments::ElementCategory::TransitionMetal: return "Transition Metal";
-        case PeriodicInstruments::ElementCategory::PostTransitionMetal: return "Post-Transition Metal";
-        case PeriodicInstruments::ElementCategory::Metalloid: return "Metalloid";
-        case PeriodicInstruments::ElementCategory::Nonmetal: return "Nonmetal";
-        case PeriodicInstruments::ElementCategory::Halogen: return "Halogen";
-        case PeriodicInstruments::ElementCategory::NobleGas: return "Noble Gas";
-        case PeriodicInstruments::ElementCategory::Lanthanide: return "Lanthanide";
-        case PeriodicInstruments::ElementCategory::Actinide: return "Actinide";
+        case ElementCategory::AlkaliMetal: return "Alkali Metal";
+        case ElementCategory::AlkalineEarthMetal: return "Alkaline Earth Metal";
+        case ElementCategory::TransitionMetal: return "Transition Metal";
+        case ElementCategory::PostTransitionMetal: return "Post-Transition Metal";
+        case ElementCategory::Metalloid: return "Metalloid";
+        case ElementCategory::Nonmetal: return "Nonmetal";
+        case ElementCategory::Halogen: return "Halogen";
+        case ElementCategory::NobleGas: return "Noble Gas";
+        case ElementCategory::Lanthanide: return "Lanthanide";
+        case ElementCategory::Actinide: return "Actinide";
     }
     return "Unknown";
 }
@@ -208,56 +208,63 @@ void ElementDetailView::createLabels() {
     int32_t labelWidth = viewSize.getWidth() - 2 * margin;
     
     // Fonts
-    VSTGUI::CFontRef titleFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace));
-    VSTGUI::CFontRef labelFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14));
-    VSTGUI::CFontRef smallFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12));
+    VSTGUI::CFontRef titleFont = VSTGUI::kNormalFontBig;
+    VSTGUI::CFontRef labelFont = VSTGUI::kNormalFont;
+    VSTGUI::CFontRef smallFont = VSTGUI::kNormalFontSmall;
     
     // Name and symbol
-    nameLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 30), VSTGUI::UTF8String(""));
+    nameLabel = VSTGUIUniquePtr<VSTGUI::CTextLabel>(new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 30), VSTGUI::UTF8String("")));
     nameLabel->setFont(titleFont);
     nameLabel->setFontColor(textColor);
+    nameLabel->remember();
     addView(nameLabel.get());
     currentY += 35;
     
     // Atomic number and category
-    atomicNumberLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    atomicNumberLabel = VSTGUIUniquePtr<VSTGUI::CTextLabel>(new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String("")));
     atomicNumberLabel->setFont(labelFont);
     atomicNumberLabel->setFontColor(secondaryTextColor);
+    atomicNumberLabel->remember();
     addView(atomicNumberLabel.get());
     currentY += lineHeight + 5;
     
     // Description
-    descriptionLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 60), VSTGUI::UTF8String(""));
+    descriptionLabel = VSTGUIUniquePtr<VSTGUI::CTextLabel>(new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 60), VSTGUI::UTF8String("")));
     descriptionLabel->setFont(smallFont);
     descriptionLabel->setFontColor(textColor);
+    descriptionLabel->remember();
     addView(descriptionLabel.get());
     currentY += 65;
     
     // Signature FX
-    signatureFxLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    signatureFxLabel = VSTGUIUniquePtr<VSTGUI::CTextLabel>(new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String("")));
     signatureFxLabel->setFont(smallFont);
     signatureFxLabel->setFontColor(accentColor);
+    signatureFxLabel->remember();
     addView(signatureFxLabel.get());
     currentY += lineHeight;
     
     // Human feel
-    humanFeelLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    humanFeelLabel = VSTGUIUniquePtr<VSTGUI::CTextLabel>(new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String("")));
     humanFeelLabel->setFont(smallFont);
     humanFeelLabel->setFontColor(secondaryTextColor);
+    humanFeelLabel->remember();
     addView(humanFeelLabel.get());
     currentY += lineHeight;
     
     // Orchestral color
-    orchestralColorLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String(""));
+    orchestralColorLabel = VSTGUIUniquePtr<VSTGUI::CTextLabel>(new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + lineHeight), VSTGUI::UTF8String("")));
     orchestralColorLabel->setFont(smallFont);
     orchestralColorLabel->setFontColor(secondaryTextColor);
+    orchestralColorLabel->remember();
     addView(orchestralColorLabel.get());
     currentY += lineHeight;
     
     // DSP Mapping
-    dspMappingLabel = std::make_unique<VSTGUI::CTextLabel>(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 60), VSTGUI::UTF8String(""));
+    dspMappingLabel = VSTGUIUniquePtr<VSTGUI::CTextLabel>(new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, viewSize.right - margin, currentY + 60), VSTGUI::UTF8String("")));
     dspMappingLabel->setFont(smallFont);
     dspMappingLabel->setFontColor(accentColor);
+    dspMappingLabel->remember();
     addView(dspMappingLabel.get());
     currentY += 70;
 }
@@ -269,40 +276,44 @@ void ElementDetailView::createKnobs() {
     int32_t startY = 450;
     int32_t spacing = 10;
     
-    massKnob = std::make_unique<KnobControl>(
+    massKnob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
         VSTGUI::CRect(startX, startY, startX + 80, startY + 80),
         controlListener, 2, "Mass"
-    );
+    ));
     massKnob->setValueNormalized(0.5f);
     massKnob->setShowValue(true);
     massKnob->setValueFormat(KnobControl::ValueFormat::Linear);
+    massKnob->remember();
     addView(massKnob.get());
     
-    reactivityKnob = std::make_unique<KnobControl>(
+    reactivityKnob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
         VSTGUI::CRect(startX + 90, startY, startX + 170, startY + 80),
         controlListener, 3, "Reactivity"
-    );
+    ));
     reactivityKnob->setValueNormalized(0.5f);
     reactivityKnob->setShowValue(true);
     reactivityKnob->setValueFormat(KnobControl::ValueFormat::Linear);
+    reactivityKnob->remember();
     addView(reactivityKnob.get());
     
-    stateKnob = std::make_unique<KnobControl>(
+    stateKnob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
         VSTGUI::CRect(startX + 180, startY, startX + 260, startY + 80),
         controlListener, 4, "State"
-    );
+    ));
     stateKnob->setValueNormalized(0.5f);
     stateKnob->setShowValue(true);
     stateKnob->setValueFormat(KnobControl::ValueFormat::Linear);
+    stateKnob->remember();
     addView(stateKnob.get());
     
-    radianceKnob = std::make_unique<KnobControl>(
+    radianceKnob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
         VSTGUI::CRect(startX + 270, startY, startX + 350, startY + 80),
         controlListener, 5, "Radiance"
-    );
+    ));
     radianceKnob->setValueNormalized(0.5f);
     radianceKnob->setShowValue(true);
     radianceKnob->setValueFormat(KnobControl::ValueFormat::Linear);
+    radianceKnob->remember();
     addView(radianceKnob.get());
 }
 

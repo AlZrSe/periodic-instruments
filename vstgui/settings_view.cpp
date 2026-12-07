@@ -39,79 +39,79 @@ void SettingsView::createSettingsUI() {
     int32_t labelWidth = viewSize.getWidth() - 2 * margin;
     
     // Fonts
-    VSTGUI::CFontRef titleFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace));
-    VSTGUI::CFontRef labelFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 14));
-    VSTGUI::CFontRef smallFont = VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12));
+    VSTGUI::CFontRef titleFont = VSTGUI::kNormalFontBig;
+    VSTGUI::CFontRef labelFont = VSTGUI::kNormalFont;
+    VSTGUI::CFontRef smallFont = VSTGUI::kNormalFontSmall;
     
     // Title
     auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 20, 400, 50), VSTGUI::UTF8String("Settings"));
-    title->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 24, VSTGUI::kBoldFace)));
+    title->setFont(VSTGUI::kNormalFontVeryBig);
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     addView(title);
     
-    int32_t currentY = 60;
+    currentY = 60;
     
     // MIDI Learn section
     auto midiLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 400, currentY + 30), VSTGUI::UTF8String("MIDI Learn"));
-    midiLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace)));
+    midiLabel->setFont(VSTGUI::kNormalFontBig);
     midiLabel->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     addView(midiLabel);
     currentY += 35;
     
     auto midiStatus = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 600, currentY + 25), VSTGUI::UTF8String("Right-click any parameter in DAW → Learn MIDI CC"));
-    midiStatus->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12)));
+    midiStatus->setFont(VSTGUI::kNormalFontSmall);
     midiStatus->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     addView(midiStatus);
     currentY += 30;
     
     // MPE section
     auto mpeLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 400, currentY + 30), VSTGUI::UTF8String("MPE (MIDI Polyphonic Expression)"));
-    mpeLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace)));
+    mpeLabel->setFont(VSTGUI::kNormalFontBig);
     mpeLabel->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     addView(mpeLabel);
     currentY += 35;
     
     auto mpeStatus = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 600, currentY + 25), VSTGUI::UTF8String("MPE support: Enabled (per-voice pitch bend, pressure, timbre)"));
-    mpeStatus->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12)));
+    mpeStatus->setFont(VSTGUI::kNormalFontSmall);
     mpeStatus->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     addView(mpeStatus);
     currentY += 40;
     
     // UI Scaling section
     auto uiLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 400, currentY + 30), VSTGUI::UTF8String("UI Scaling"));
-    uiLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace)));
+    uiLabel->setFont(VSTGUI::kNormalFontBig);
     uiLabel->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     addView(uiLabel);
     currentY += 35;
     
     auto uiStatus = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 600, currentY + 25), VSTGUI::UTF8String("UI Scale: 100% (follows host/OS DPI)"));
-    uiStatus->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12)));
+    uiStatus->setFont(VSTGUI::kNormalFontSmall);
     uiStatus->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     addView(uiStatus);
     currentY += 40;
     
     // Theme section
     auto themeLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 400, currentY + 30), VSTGUI::UTF8String("Theme"));
-    themeLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace)));
+    themeLabel->setFont(VSTGUI::kNormalFontBig);
     themeLabel->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     addView(themeLabel);
     currentY += 35;
     
     auto themeStatus = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 600, currentY + 25), VSTGUI::UTF8String("Dark (default) - follows host theme"));
-    themeStatus->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12)));
+    themeStatus->setFont(VSTGUI::kNormalFontSmall);
     themeStatus->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     addView(themeStatus);
     currentY += 40;
     
     // Audio Settings section
     auto audioLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 400, currentY + 30), VSTGUI::UTF8String("Audio Settings"));
-    audioLabel->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 16, VSTGUI::kBoldFace)));
+    audioLabel->setFont(VSTGUI::kNormalFontBig);
     audioLabel->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     addView(audioLabel);
     currentY += 35;
     
     auto audioStatus = new VSTGUI::CTextLabel(VSTGUI::CRect(20, currentY, 600, currentY + 25), VSTGUI::UTF8String("Sample Rate: Host-defined  |  Buffer Size: Host-defined"));
-    audioStatus->setFont(VSTGUI::CFontRef(new VSTGUI::CFontDesc("Arial", 12)));
+    audioStatus->setFont(VSTGUI::kNormalFontSmall);
     audioStatus->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
     addView(audioStatus);
 }

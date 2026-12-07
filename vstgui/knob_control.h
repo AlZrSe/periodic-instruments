@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "vstgui_compat.h"
+
 #include <controls/cknob.h>
 #include <cbitmap.h>
 #include <string>

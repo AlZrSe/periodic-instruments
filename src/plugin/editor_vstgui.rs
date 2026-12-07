@@ -131,6 +131,7 @@ impl Editor for VstguiEditor {
         _gui_context: GuiContext,
         _host: Option<HostMethods>,
     ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
+        eprintln!("[rust-editor] spawn: begin (parent provided: {})", parent.is_some());
         
         let (width, height) = (DEFAULT_WIDTH as i32, DEFAULT_HEIGHT as i32);
         let scale_factor = 1.0; // Will be updated by host
@@ -139,6 +140,7 @@ impl Editor for VstguiEditor {
         // ParentWindowHandle implements HasRawWindowHandle via nice-plug
         let parent_ptr: *mut std::ffi::c_void = match parent {
             Some(handle) => {
+                eprintln!("[rust-editor] spawn: extracting raw window handle");
                 // nice-plug's ParentWindowHandle implements HasRawWindowHandle
                 match handle.raw_window_handle() {
                     Ok(RawWindowHandle::Win32(h)) => h.hwnd.get() as *mut std::ffi::c_void,
@@ -162,12 +164,15 @@ impl Editor for VstguiEditor {
         };
         
         let editor_handle = if !parent_ptr.is_null() {
+            eprintln!("[rust-editor] spawn: calling periodic_instruments_editor_create(hwnd={:?})", parent_ptr);
             unsafe {
                 ffi::periodic_instruments_editor_create(parent_ptr, width, height, scale_factor)
             }
         } else {
+            eprintln!("[rust-editor] spawn: parent_ptr is null, not creating editor");
             0
         };
+        eprintln!("[rust-editor] spawn: editor_handle = {}", editor_handle);
         
         if editor_handle == 0 {
             return Err(Box::new(VstguiEditorError("Failed to create VSTGUI editor".to_string())));

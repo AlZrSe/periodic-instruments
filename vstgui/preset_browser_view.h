@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "vstgui_compat.h"
+
 #include <cviewcontainer.h>
 #include <cdrawcontext.h>
 #include <crect.h>

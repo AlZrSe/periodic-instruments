@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "vstgui_compat.h"
+
 #include <cframe.h>
 #include <cviewcontainer.h>
 #include <cdrawcontext.h>
@@ -35,18 +37,12 @@
 #include <functional>
 #include <unordered_map>
 
-#include <memory>
-#include <array>
-#include <functional>
-#include <string>
-#include <unordered_map>
-
-// Forward declarations
-class PeriodicTableView;
-class KnobControl;
-class ElementDetailView;
-class PresetBrowserView;
-class SettingsView;
+// Include view headers for full definitions
+#include "periodic_table_view.h"
+#include "knob_control.h"
+#include "element_detail_view.h"
+#include "preset_browser_view.h"
+#include "settings_view.h"
 
 // Rust callback function declarations (defined in Rust, called from C++)
 extern "C" {
@@ -92,21 +88,38 @@ struct EditorConfig {
     double scaleFactor = 1.0;
 };
 
+// Forward declaration
+class PeriodicInstrumentsEditor;
+
 // Custom view container that handles keyboard events
 class EditorViewContainer final : public VSTGUI::CViewContainer {
 public:
-    EditorViewContainer(const VSTGUI::CRect& size, PeriodicInstrumentsEditor* editor);
+    EditorViewContainer(const VSTGUI::CRect& size, class PeriodicInstrumentsEditor* editor);
     ~EditorViewContainer() override = default;
     
-    int32_t onKeyDown(VstKeyCode& keyCode) override;
-    int32_t onKeyUp(VstKeyCode& keyCode) override;
+    int32_t onKeyDown(::VstKeyCode& keyCode) override;
+    int32_t onKeyUp(::VstKeyCode& keyCode) override;
     
 private:
-    PeriodicInstrumentsEditor* editor;
+    class PeriodicInstrumentsEditor* editor;
 };
 
+// Custom deleter for VSTGUI views that use forget() instead of delete
+template<typename T>
+struct VSTGUICustomDeleter {
+    void operator()(T* ptr) const {
+        if (ptr) ptr->forget();
+    }
+};
+
+template<typename T>
+using VSTGUIUniquePtr = std::unique_ptr<T, VSTGUICustomDeleter<T>>;
+
 // Main editor class - uses composition instead of inheriting from CFrame
-class PeriodicInstrumentsEditor final : public VSTGUI::IControlListener {
+class PeriodicInstrumentsEditor final : public VSTGUI::IControlListener, public VSTGUI::VSTGUIEditorInterface {
+public:
+    // Get current view size
+    VSTGUI::CRect getViewSize() const { return VSTGUI::CRect(0, 0, config.width, config.height); }
 public:
     // Factory function for VST3
     static PeriodicInstrumentsEditor* create(void* parentWindow, const EditorConfig& config);
@@ -120,8 +133,8 @@ public:
     void setSize(const VSTGUI::CRect& newSize);
     void getSize(VSTGUI::CRect& size) const;
     void onWheel(const VSTGUI::CPoint& where, const VSTGUI::CMouseWheelAxis& axis, float distance, const VSTGUI::CButtonState& buttons);
-    bool onKeyDown(VSTGUI::VstKeyCode& keyCode);
-    bool onKeyUp(VSTGUI::VstKeyCode& keyCode);
+    int32_t onKeyDown(::VstKeyCode& keyCode);
+    int32_t onKeyUp(::VstKeyCode& keyCode);
     
     // IControlListener
     void valueChanged(VSTGUI::CControl* pControl) override;
@@ -152,10 +165,20 @@ public:
     
     // Knob controls (indexed by ParameterID)
     KnobControl* getKnobControl(int32_t paramID);
+    
+    // Get root view
+    EditorViewContainer* getRootView() { return rootView.get(); }
+    
+    // VSTGUIEditorInterface
+    void setFrame(VSTGUI::CFrame* f);
+    void doIdleStuff() override;
+    int32_t getKnobMode() const override;
+    bool beforeSizeChange(const VSTGUI::CRect& newSize, const VSTGUI::CRect& oldSize) override;
+    VSTGUI::CFrame* getFrame() const override;
 
-private:
-    // Private constructor - use create()
-    PeriodicInstrumentsEditor(const EditorConfig& config);
+public:
+    // Constructor
+    explicit PeriodicInstrumentsEditor(const EditorConfig& config);
     
     // Initialize UI components
     void initializeUI();
@@ -178,8 +201,8 @@ private:
     void syncUIToParameter(int32_t paramID, float value);
     
     // Keyboard navigation
-    bool handlePeriodicTableKeyDown(VSTGUI::VstKeyCode& keyCode);
-    bool handleGlobalKeyDown(VSTGUI::VstKeyCode& keyCode);
+    bool handlePeriodicTableKeyDown(::VstKeyCode& keyCode);
+    bool handleGlobalKeyDown(::VstKeyCode& keyCode);
     
     // Focus management
     void updateFocusChain();
@@ -187,37 +210,37 @@ private:
     // Member variables
     EditorConfig config;
     VSTGUI::CFrame* frame = nullptr;
-    std::unique_ptr<EditorViewContainer> rootView;
+    VSTGUIUniquePtr<EditorViewContainer> rootView;
     
     // Screen management
     ScreenID currentScreen = kScreenPeriodicTable;
-    std::unique_ptr<VSTGUI::CViewContainer> screens[kNumScreens];
-    VSTGUI::CViewContainer* navBar = nullptr;
+    VSTGUIUniquePtr<VSTGUI::CViewContainer> screens[kNumScreens];
+    VSTGUIUniquePtr<VSTGUI::CViewContainer> navBar;
     
     // Periodic table
-    std::unique_ptr<PeriodicTableView> periodicTableView;
+    VSTGUIUniquePtr<PeriodicTableView> periodicTableView;
     uint8_t selectedElement = 1;  // Hydrogen
     
     // Element detail
-    std::unique_ptr<ElementDetailView> elementDetailView;
+    VSTGUIUniquePtr<ElementDetailView> elementDetailView;
     
     // Preset browser
-    std::unique_ptr<PresetBrowserView> presetBrowserView;
+    VSTGUIUniquePtr<PresetBrowserView> presetBrowserView;
     
     // Settings
-    std::unique_ptr<SettingsView> settingsView;
+    VSTGUIUniquePtr<SettingsView> settingsView;
     
     // Macro knobs (indexed by ParameterID)
-    std::unique_ptr<KnobControl> knobControls[kNumParameters];
+    VSTGUIUniquePtr<KnobControl> knobControls[kNumParameters];
     
     // Navigation buttons
-    std::array<std::unique_ptr<VSTGUI::CControl>, kNumScreens> navButtons;
+    std::array<VSTGUIUniquePtr<VSTGUI::CControl>, kNumScreens> navButtons;
     
     // Focus tracking
     VSTGUI::CControl* focusedControl = nullptr;
     
     // Animation timer for selection highlight
-    std::unique_ptr<VSTGUI::CVSTGUITimer> highlightTimer;
+    VSTGUIUniquePtr<VSTGUI::CVSTGUITimer> highlightTimer;
     bool highlightActive = false;
 };
 
