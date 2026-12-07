@@ -532,7 +532,7 @@ void PeriodicInstrumentsEditor::createPeriodicTableScreen() {
     container->setBackgroundColor(VSTGUI::CColor(0x12, 0x12, 0x16, 0xFF));
     
     // Create periodic table view
-    periodicTableView = VSTGUIUniquePtr<PeriodicTableView>(new PeriodicTableView(VSTGUI::CRect(20, 60, 1160, 720)));
+    periodicTableView = VSTGUIUniquePtr<PeriodicTableView>(new PeriodicTableView(VSTGUI::CRect(0, 0, 100, 100)));
     editorTrace("pt: periodicTableView constructed");
     periodicTableView->setListener(this);
     editorTrace("pt: listener set");
@@ -542,20 +542,17 @@ void PeriodicInstrumentsEditor::createPeriodicTableScreen() {
     container->addView(periodicTableView.get());
     editorTrace("pt: table added to container");
     
-    // Add title
+    // Add title - positioned at top with proper spacing
     editorTrace("pt: creating title");
-    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 40), VSTGUI::UTF8String("Periodic Instruments"));
-    editorTrace("pt: title created");
-    // title->setFont(VSTGUI::kNormalFontVeryBig);
-    editorTrace("pt: title font skipped");
-    // title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
-    editorTrace("pt: title color skipped");
+    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 35), VSTGUI::UTF8String("Periodic Instruments"));
+    title->setFont(VSTGUI::kNormalFontVeryBig);
+    title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
     container->addView(title);
     editorTrace("pt: title added");
     
-    // Add element info label
+    // Add element info label below title
     VSTGUI::UTF8String infoText = "Select an element";
-    auto infoLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 40, 500, 55), VSTGUI::UTF8String(infoText));
+    auto infoLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 50, 500, 75), VSTGUI::UTF8String(infoText));
     infoLabel->setFontColor(VSTGUI::CColor(0xC8, 0xC8, 0xD2, 0xFF));
     infoLabel->setFont(VSTGUI::kNormalFont);
     infoLabel->setTag(1000); // Tag for updates
@@ -674,15 +671,18 @@ void PeriodicInstrumentsEditor::createMacroKnobs() {
     // Knob names for parameters 2,3,4,5 (Mass, Reactivity, State, Radiance)
     const char* macroKnobNames[4] = {"Mass", "Reactivity", "State", "Radiance"};
     int32_t knobSize = 64;
-    int32_t startX = config.width - 80 - (knobSize + 10) * 4;
-    int32_t startY = config.height - 120;
+    int32_t knobGap = 10;
+    int32_t rightMargin = 20;
+    int32_t knobAreaWidth = 140; // Right margin area for knobs
+    int32_t startX = config.width - rightMargin - knobAreaWidth;
+    int32_t startY = 100; // Below header (80px header + 20px padding)
     
-    // Create macro knobs (parameters 2-5)
+    // Create macro knobs (parameters 2-5) - stacked vertically on the right
     for (int i = 0; i < 4; ++i) {
         int paramID = kParamMass + i; // 2, 3, 4, 5
         auto knob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
-            VSTGUI::CRect(startX + i * (knobSize + 10), startY,
-                         startX + i * (knobSize + 10) + knobSize, startY + knobSize),
+            VSTGUI::CRect(startX + (knobAreaWidth - knobSize) / 2, startY + i * (knobSize + knobGap),
+                         startX + (knobAreaWidth - knobSize) / 2 + knobSize, startY + i * (knobSize + knobGap) + knobSize),
             this, paramID, macroKnobNames[i]
         ));
         knob->setValueNormalized(0.5f); // Default value
@@ -695,9 +695,9 @@ void PeriodicInstrumentsEditor::createMacroKnobs() {
         }
     }
     
-    // Master Gain (Parameter 0) - larger, positioned differently
+    // Master Gain (Parameter 0) - larger, positioned at top right
     auto gainKnob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
-        VSTGUI::CRect(config.width - 150, 60, config.width - 50, 160),
+        VSTGUI::CRect(config.width - 150, 100, config.width - 30, 200),
         this, kParamMasterGain, "Gain"
     ));
     gainKnob->setValueNormalized(0.5f);
@@ -716,12 +716,14 @@ void PeriodicInstrumentsEditor::layoutPeriodicTableScreen() {
     VSTGUI::CRect bounds = getViewSize();
     int32_t margin = 20;
     int32_t navBarHeight = 50;
-    int32_t knobAreaHeight = 100;
     
-    // Update periodic table view size
+    // Title area: 10-45 (title) + 50-75 (info label) = 80px header
+    int32_t headerHeight = 80;
+    
+    // Update periodic table view size - use most of the space, leave 140px on right for knobs
     if (periodicTableView) {
-        VSTGUI::CRect tableRect(margin, 60, 
-                               bounds.right - margin - 200, // Leave space for knobs
+        VSTGUI::CRect tableRect(margin, headerHeight, 
+                               bounds.right - margin - 140,
                                bounds.bottom - navBarHeight - margin);
         periodicTableView.get()->setViewSize(tableRect);
         periodicTableView.get()->setMouseableArea(tableRect);
@@ -791,25 +793,28 @@ void PeriodicInstrumentsEditor::updateLayoutForSize(const VSTGUI::CRect& size) {
         }
     }
     
-    // Update knob positions
+    // Update knob positions - vertical stack on right
     int32_t knobSize = 64;
-    int32_t startX = config.width - 80 - (knobSize + 10) * 4; // 4 macro knobs
-    int32_t startY = config.height - 120;
+    int32_t knobGap = 10;
+    int32_t rightMargin = 20;
+    int32_t knobAreaWidth = 140;
+    int32_t startX = config.width - rightMargin - knobAreaWidth;
+    int32_t startY = 100; // Below header (80px header + 20px padding)
     
     for (int i = 0; i < 4; ++i) {
         int paramID = kParamMass + i;
         if (knobControls[paramID]) {
             knobControls[paramID].get()->setViewSize(VSTGUI::CRect(
-                startX + i * (knobSize + 10), startY,
-                startX + i * (knobSize + 10) + knobSize, startY + knobSize
+                startX + (knobAreaWidth - knobSize) / 2, startY + i * (knobSize + knobGap),
+                startX + (knobAreaWidth - knobSize) / 2 + knobSize, startY + i * (knobSize + knobGap) + knobSize
             ));
         }
     }
     
-    // Master gain knob
+    // Master gain knob - top right
     if (knobControls[kParamMasterGain]) {
         knobControls[kParamMasterGain].get()->setViewSize(VSTGUI::CRect(
-            config.width - 150, 60, config.width - 50, 160
+            config.width - 150, 100, config.width - 30, 200
         ));
     }
     
