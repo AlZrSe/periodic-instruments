@@ -1,6 +1,6 @@
 [rust-editor] spawn: begin (parent provided: true)
 [rust-editor] spawn: extracting raw window handle
-[rust-editor] spawn: calling periodic_instruments_editor_create(hwnd=0x5f0cec)
+[rust-editor] spawn: calling periodic_instruments_editor_create(hwnd=0x90cfe)
 [vstgui-editor] create: begin
 [vstgui-editor] create: initializing VSTGUI
 [vstgui-editor] create: VSTGUI initialized
