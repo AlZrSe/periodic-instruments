@@ -131,6 +131,7 @@ private:
     VSTGUI::IControlListener* controlListener = nullptr;
     LayoutMetrics cachedLayout;
     bool layoutValid = false;
+    bool hasValidSize = false;
     
     // Fonts (VSTGUI reference-counted pointers - never delete CFontDesc manually!)
     VSTGUI::CFontRef symbolFont;

@@ -5,6 +5,7 @@
 #include "periodic_table_view.h"
 #include <algorithm>
 #include <cmath>
+#include <cgraphicstransform.h>
 #include <vstkeycode.h>
 
 namespace PeriodicInstruments {
@@ -171,41 +172,51 @@ static void initElementPositions() {
 }
 
 PeriodicTableView::PeriodicTableView(const VSTGUI::CRect& size)
-    : VSTGUI::CView(size)
+    : VSTGUI::CView(VSTGUI::CRect(0, 0, 1024, 768))
     , backgroundColor(0x12, 0x12, 0x16, 0xFF)
     , selectedBorderColor(0xFF, 0xFF, 0xFF, 0xFF)
     , hoverColor(0xFF, 0xFF, 0xFF, 0x33)
     , textColorNormal(0x0F, 0x0F, 0x12, 0xFF)
     , textColorSelected(0xFF, 0xFF, 0xFF, 0xFF)
-    , focusColor(0x00, 0x7A, 0xCC, 0xFF) {
-    
-    setMouseEnabled(true);
-    setMouseableArea(size);
+    , focusColor(0x00, 0x7A, 0xCC, 0xFF)
+    , hasValidSize(true) {
     
     // Use VSTGUI's global fonts - they are initialized by VSTGUI::init() and
     // managed by VSTGUI itself (no ownership issues).
     symbolFont = VSTGUI::kNormalFontBig;
     numberFont = VSTGUI::kNormalFontSmaller;
     labelFont = VSTGUI::kNormalFontSmall;
-
+    
     // Fill in the periodic table positions (group/period/f-block) once
     initElementPositions();
     
     recalculateLayout();
+    hasValidSize = true;
 }
 
 PeriodicTableView::~PeriodicTableView() = default;
 
 void PeriodicTableView::draw(VSTGUI::CDrawContext* context) {
+    VSTGUI::CRect viewRect = getViewSize();
+    if (viewRect.getWidth() <= 0 || viewRect.getHeight() <= 0) {
+        return;
+    }
+    
+    // VSTGUI draws child views in their parent's coordinate space (see
+    // CViewContainer::drawRect), while our layout is 0-based. Translate the
+    // context to this view's origin so local coordinates map correctly.
+    VSTGUI::CDrawContext::Transform offsetTransform(
+        *context, VSTGUI::CGraphicsTransform().translate(viewRect.left, viewRect.top));
+    
     if (!layoutValid) {
         recalculateLayout();
     }
     
-    VSTGUI::CRect viewRect = getViewSize();
+    VSTGUI::CRect localRect(0, 0, viewRect.getWidth(), viewRect.getHeight());
     
     // Draw background
     context->setFillColor(backgroundColor);
-    context->drawRect(viewRect, VSTGUI::kDrawFilled);
+    context->drawRect(localRect, VSTGUI::kDrawFilled);
     
     // Draw main table (periods 1-7, groups 1-18)
     for (uint8_t z = 1; z <= 94; ++z) {
@@ -339,8 +350,22 @@ int32_t PeriodicTableView::onKeyDown(VstKeyCode& keyCode) {
 }
 
 void PeriodicTableView::setViewSize(const VSTGUI::CRect& rect, bool invalid) {
-    VSTGUI::CView::setViewSize(rect, invalid);
-    setMouseableArea(rect);
+    VSTGUI::CRect newRect(rect);
+    
+    // Some parents reset children to a zero-size rect on open/close; keep the
+    // last valid size instead of collapsing (and losing) the table.
+    if (newRect.getWidth() <= 0 || newRect.getHeight() <= 0) {
+        VSTGUI::CRect currentSize = getViewSize();
+        if (currentSize.getWidth() > 0 && currentSize.getHeight() > 0) {
+            return;
+        }
+        newRect = VSTGUI::CRect(0, 0, 1024, 768);
+    }
+    
+    VSTGUI::CView::setViewSize(newRect, invalid);
+    // Mouse events are delivered in the view's local coordinate space, so the
+    // mouseable area must be local too (not the parent-space rect).
+    setMouseableArea(VSTGUI::CRect(0, 0, newRect.getWidth(), newRect.getHeight()));
     layoutValid = false;
     recalculateLayout();
 }
@@ -420,16 +445,33 @@ PeriodicTableView::LayoutMetrics PeriodicTableView::calculateLayout() const {
     
     int32_t width = static_cast<int32_t>(bounds.getWidth());
     int32_t height = static_cast<int32_t>(bounds.getHeight());
+    if (width <= 0 || height <= 0) {
+        width = 1024;
+        height = 768;
+    }
     
-    metrics.left = 20;
-    metrics.top = 20;
+    const int32_t padding = 20;
+    const int32_t numRows = 9;  // 7 main periods + 2 f-block rows
+    const int32_t minCellSize = 24;
+    const int32_t maxCellSize = 64;
     
-    // Calculate cell size based on available width (18 groups)
-    int32_t availableWidth = width - metrics.left - 20;
-    metrics.cellSize = std::max(32, std::min(64, availableWidth / 18));
+    // Fit cells to both dimensions; the f-block gap is half a cell,
+    // so the table needs 9.5 cells of height.
+    int32_t cellByWidth = (width - 2 * padding) / 18;
+    int32_t cellByHeight = (2 * (height - 2 * padding)) / (2 * numRows + 1);
+    metrics.cellSize = std::max(minCellSize, std::min(maxCellSize, std::min(cellByWidth, cellByHeight)));
+    
+    int32_t gap = std::max(12, metrics.cellSize / 2);
+    int32_t tableWidth = 18 * metrics.cellSize;
+    int32_t tableHeight = numRows * metrics.cellSize + gap;
+    
+    // Center the table in the view so leftover space is balanced
+    // instead of collecting at the bottom.
+    metrics.left = std::max(0, (width - tableWidth) / 2);
+    metrics.top = std::max(0, (height - tableHeight) / 2);
     
     // f-block position
-    metrics.fBlockTop = metrics.top + 7 * metrics.cellSize + 30;
+    metrics.fBlockTop = metrics.top + 7 * metrics.cellSize + gap;
     metrics.fBlockLeft = metrics.left + 2 * metrics.cellSize;
     
     return metrics;
@@ -858,3 +900,4 @@ uint8_t PeriodicTableView::navigatePageDown(uint8_t current) const {
 }
 
 } // namespace PeriodicInstruments
+

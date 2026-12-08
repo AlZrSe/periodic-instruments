@@ -28,6 +28,10 @@
 #include <platform/iplatformframe.h>
 #include <platform/win32/win32frame.h>
 #include <platform/linux/x11frame.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <platform/linux/waylandframe.h>
 #include <platform/iplatformframecallback.h>
 
@@ -73,8 +77,23 @@ static void editorTrace(const char* msg) {
 // C interface implementation
 extern "C" {
 
+static bool gVSTGUIInitialized = false;
+
 size_t periodic_instruments_editor_create(void* parentWindow, int32_t width, int32_t height, double scaleFactor) {
     editorTrace("create: begin");
+    
+    // Initialize VSTGUI on first editor creation
+    if (!gVSTGUIInitialized) {
+        #ifdef _WIN32
+        HINSTANCE hInstance = GetModuleHandle(nullptr);
+        VSTGUI::init(hInstance);
+        #else
+        VSTGUI::init(nullptr);
+        #endif
+        gVSTGUIInitialized = true;
+        editorTrace("create: VSTGUI initialized");
+    }
+    
     EditorConfig config;
     config.width = width;
     config.height = height;
@@ -101,6 +120,13 @@ void periodic_instruments_editor_destroy(size_t handle) {
         editorTrace("destroy: deleted editor");
     } else {
         editorTrace("destroy: handle not found!");
+    }
+    
+    // Exit VSTGUI when last editor is destroyed
+    if (gEditorHandles.empty() && gVSTGUIInitialized) {
+        VSTGUI::exit();
+        gVSTGUIInitialized = false;
+        editorTrace("destroy: VSTGUI exited");
     }
     editorTrace("destroy: end");
 }
@@ -190,14 +216,11 @@ PeriodicInstrumentsEditor::PeriodicInstrumentsEditor(const EditorConfig& config)
 }
 
 PeriodicInstrumentsEditor::~PeriodicInstrumentsEditor() {
-    editorTrace("~editor: begin");
-    
     // Clean up timer
     if (highlightTimer) {
         highlightTimer->stop();
         highlightTimer.reset();
     }
-    editorTrace("~editor: timer done");
     
     // Close the frame first: CFrame::close() calls forget() itself and destroys the
     // frame, which releases its reference to the root view and all child views.
@@ -205,28 +228,25 @@ PeriodicInstrumentsEditor::~PeriodicInstrumentsEditor() {
         frame->close();
         frame = nullptr;
     }
-    editorTrace("~editor: frame closed");
     
-    // Now release our own references to the views. Containers held their own
-    // references (we called remember() before addView()), so these only drop ours.
-    periodicTableView.reset();
-    elementDetailView.reset();
-    presetBrowserView.reset();
-    settingsView.reset();
-    editorTrace("~editor: views reset");
+    // Frame has destroyed all child views. Our unique_ptrs still hold pointers to
+    // those views, but calling reset() would call forget() on already-destroyed objects.
+    // Use release() to avoid calling the deleter (forget()).
+    periodicTableView.release();
+    elementDetailView.release();
+    presetBrowserView.release();
+    settingsView.release();
     
     for (auto& knob : knobControls) {
-        knob.reset();
+        knob.release();
     }
     
     for (auto& screen : screens) {
-        screen.reset();
+        screen.release();
     }
-    editorTrace("~editor: knobs+screens reset");
     
-    navBar.reset();
-    rootView.reset();
-    editorTrace("~editor: end");
+    navBar.release();
+    rootView.release();
 }
 
 bool PeriodicInstrumentsEditor::open(void* parent, VSTGUI::IPlatformFrameCallback* callback) {
@@ -268,6 +288,9 @@ bool PeriodicInstrumentsEditor::open(void* parent, VSTGUI::IPlatformFrameCallbac
             values[i] = get_parameter_value(i);
         }
         setAllParameterValues(values);
+        
+        // Re-layout the table view after frame is fully opened and sized
+        layoutPeriodicTableScreen();
     }
     
     return result;
@@ -532,7 +555,11 @@ void PeriodicInstrumentsEditor::createPeriodicTableScreen() {
     container->setBackgroundColor(VSTGUI::CColor(0x12, 0x12, 0x16, 0xFF));
     
     // Create periodic table view - placeholder size, will be laid out in layoutPeriodicTableScreen
-    periodicTableView = VSTGUIUniquePtr<PeriodicTableView>(new PeriodicTableView(VSTGUI::CRect(0, 0, 100, 100)));
+    VSTGUI::CRect initialTableRect(0, 0, 100, 100);
+    fprintf(stderr, "[editor] creating PeriodicTableView with rect=(%.0f,%.0f,%.0f,%.0f)\n", 
+            initialTableRect.left, initialTableRect.top, initialTableRect.right, initialTableRect.bottom);
+    fflush(stderr);
+    periodicTableView = VSTGUIUniquePtr<PeriodicTableView>(new PeriodicTableView(initialTableRect));
     editorTrace("pt: periodicTableView constructed");
     periodicTableView->setListener(this);
     editorTrace("pt: listener set");
@@ -542,19 +569,26 @@ void PeriodicInstrumentsEditor::createPeriodicTableScreen() {
     container->addView(periodicTableView.get());
     editorTrace("pt: table added to container");
     
-    // Add title - positioned at top
+    // Add title - centered at top
     editorTrace("pt: creating title");
-    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 10, 500, 35), VSTGUI::UTF8String("Periodic Instruments"));
+    int32_t containerWidth = static_cast<int32_t>(getViewSize().getWidth());
+    int32_t titleWidth = 400;
+    int32_t titleX = (containerWidth - titleWidth) / 2;
+    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(titleX, 10, titleX + titleWidth, 40), VSTGUI::UTF8String("Periodic Instruments"));
     title->setFont(VSTGUI::kNormalFontVeryBig);
     title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
+    title->setHoriAlign(VSTGUI::CHoriTxtAlign::kCenterText);
     container->addView(title);
     editorTrace("pt: title added");
     
-    // Add element info label below title
+    // Add element info label below title - centered
     VSTGUI::UTF8String infoText = "Select an element";
-    auto infoLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 50, 500, 75), VSTGUI::UTF8String(infoText));
+    int32_t infoWidth = 300;
+    int32_t infoX = (containerWidth - infoWidth) / 2;
+    auto infoLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(infoX, 50, infoX + infoWidth, 75), VSTGUI::UTF8String(infoText));
     infoLabel->setFontColor(VSTGUI::CColor(0xC8, 0xC8, 0xD2, 0xFF));
     infoLabel->setFont(VSTGUI::kNormalFont);
+    infoLabel->setHoriAlign(VSTGUI::CHoriTxtAlign::kCenterText);
     infoLabel->setTag(1000); // Tag for updates
     container->addView(infoLabel);
     editorTrace("pt: info label added");
@@ -680,8 +714,11 @@ void PeriodicInstrumentsEditor::createMacroKnobs() {
     int32_t startX = config.width - rightMargin - knobAreaWidth;
     
     // Master Gain (Parameter 0) - larger, positioned at top right
+    // Use square rect (100x100) to render as circle, not ellipse
+    int32_t gainKnobSize = 100;
     auto gainKnob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
-        VSTGUI::CRect(config.width - 150, 100, config.width - 30, 200),
+        VSTGUI::CRect(config.width - rightMargin - gainKnobSize, 100, 
+                      config.width - rightMargin, 100 + gainKnobSize),
         this, kParamMasterGain, "Gain"
     ));
     gainKnob->setValueNormalized(0.5f);
@@ -715,22 +752,42 @@ void PeriodicInstrumentsEditor::createMacroKnobs() {
 }
 
 void PeriodicInstrumentsEditor::layoutPeriodicTableScreen() {
-    if (!screens[kScreenPeriodicTable]) return;
+    editorTrace("pt: layoutPeriodicTableScreen called");
+    if (!screens[kScreenPeriodicTable]) {
+        editorTrace("pt: no screen");
+        return;
+    }
+    editorTrace("pt: has screen");
+    if (!periodicTableView) {
+        editorTrace("pt: no table view");
+        return;
+    }
+    editorTrace("pt: has table view");
     
     VSTGUI::CRect bounds = getViewSize();
     int32_t margin = 20;
     int32_t navBarHeight = 50;
     
     // Title area: 10-45 (title) + 50-75 (info label) = 80px header
-    int32_t headerHeight = 80;
+    // Add extra padding to avoid visual overlap with period 1 (H/He)
+    // Increase headerHeight to move table further down below title + info label
+    int32_t headerHeight = 160;
     
     // Update periodic table view size - use most of the space, leave 140px on right for knobs
     if (periodicTableView) {
         VSTGUI::CRect tableRect(margin, headerHeight, 
                                bounds.right - margin - 140,
                                bounds.bottom - navBarHeight - margin);
+        editorTrace("pt: tableRect set");
         periodicTableView.get()->setViewSize(tableRect);
-        periodicTableView.get()->setMouseableArea(tableRect);
+        VSTGUI::CRect checkRect = periodicTableView.get()->getViewSize();
+        char buf[128];
+        sprintf(buf, "pt: after setViewSize check=%.0f,%.0f,%.0f,%.0f", checkRect.left, checkRect.top, checkRect.right, checkRect.bottom);
+        editorTrace(buf);
+        // setMouseableArea expects LOCAL coordinates (view's own coordinate system)
+        VSTGUI::CRect localRect(0, 0, tableRect.getWidth(), tableRect.getHeight());
+        periodicTableView.get()->setMouseableArea(localRect);
+        periodicTableView.get()->invalid(); // Force redraw
     }
 }
 
@@ -744,7 +801,8 @@ void PeriodicInstrumentsEditor::layoutElementDetailScreen() {
     if (elementDetailView) {
         VSTGUI::CRect detailRect(margin, 60, bounds.right - margin, bounds.bottom - navBarHeight - margin);
         elementDetailView.get()->setViewSize(detailRect);
-        elementDetailView.get()->setMouseableArea(detailRect);
+        VSTGUI::CRect localRect(0, 0, detailRect.getWidth(), detailRect.getHeight());
+        elementDetailView.get()->setMouseableArea(localRect);
     }
 }
 
@@ -758,7 +816,8 @@ void PeriodicInstrumentsEditor::layoutPresetBrowserScreen() {
     if (presetBrowserView) {
         VSTGUI::CRect browserRect(margin, 60, bounds.right - margin, bounds.bottom - navBarHeight - margin);
         presetBrowserView.get()->setViewSize(browserRect);
-        presetBrowserView.get()->setMouseableArea(browserRect);
+        VSTGUI::CRect localRect(0, 0, browserRect.getWidth(), browserRect.getHeight());
+        presetBrowserView.get()->setMouseableArea(localRect);
     }
 }
 
@@ -772,7 +831,8 @@ void PeriodicInstrumentsEditor::layoutSettingsScreen() {
     if (settingsView) {
         VSTGUI::CRect settingsRect(margin, 60, bounds.right - margin, bounds.bottom - navBarHeight - margin);
         settingsView.get()->setViewSize(settingsRect);
-        settingsView.get()->setMouseableArea(settingsRect);
+        VSTGUI::CRect localRect(0, 0, settingsRect.getWidth(), settingsRect.getHeight());
+        settingsView.get()->setMouseableArea(localRect);
     }
 }
 
@@ -827,7 +887,6 @@ void PeriodicInstrumentsEditor::updateLayoutForSize(const VSTGUI::CRect& size) {
     // Update current screen visibility
     for (int i = 0; i < kNumScreens; ++i) {
         if (screens[i]) {
-            screens[i].get()->setViewSize(size);
             screens[i].get()->setMouseableArea(size);
         }
     }
@@ -911,4 +970,11 @@ void PeriodicInstrumentsEditor::updateFocusChain() {
     }
 }
 
-} // namespace PeriodicInstruments
+} // namespace PeriodicInstruments 
+  
+  
+  
+  
+  
+  
+ 
