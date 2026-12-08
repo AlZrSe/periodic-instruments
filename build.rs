@@ -140,12 +140,13 @@ fn build_vstgui() {
     std::fs::create_dir_all(&build_dir).ok();
     
     // Check if VSTGUI library already exists (built by CI or previous build)
+    // CMake outputs to target/${profile}/ per ARCHIVE_OUTPUT_DIRECTORY in CMakeLists.txt
     let lib_name = if cfg!(target_os = "windows") {
         "periodic_instruments_editor.lib"
     } else {
         "libperiodic_instruments_editor.a"
     };
-    let lib_path = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(&profile).join(lib_name);
+    let lib_path = manifest_dir.join("target").join(&profile).join(lib_name);
     let lib_path_alt = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(&profile).join(lib_name);
     
     if lib_path.exists() && lib_path_alt.exists() {
