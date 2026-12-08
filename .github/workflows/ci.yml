@@ -32,6 +32,7 @@ jobs:
 
       # --- Verify VST3 SDK submodule ---
       - name: Verify VST3 SDK submodule
+        if: matrix.os == 'ubuntu-latest'
         run: |
           ls -la vst3sdk/
           ls -la vst3sdk/public.sdk/
@@ -99,7 +100,7 @@ jobs:
 
       # --- Build Headless Test Example ---
       - name: Build headless test example
-        run: cargo build --example headless_host --features crash-injection
+        run: cargo build --example headless_host --features crash-injection --release
 
       # --- Create VST3 Bundle ---
       - name: Create VST3 bundle
@@ -149,6 +150,7 @@ jobs:
 
       # --- Verify VST3 SDK submodule ---
       - name: Verify VST3 SDK submodule
+        if: matrix.os == 'ubuntu-latest'
         run: |
           ls -la vst3sdk/
           ls -la vst3sdk/public.sdk/
