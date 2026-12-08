@@ -89,9 +89,13 @@ jobs:
         if: matrix.os == 'windows-latest'
         uses: ilammy/msvc-dev-cmd@v1
 
-      # --- Build Release (with crash-injection feature for process isolation tests) ---
-      - name: Build release with crash-injection
-        run: cargo build --release --features crash-injection --verbose 2>&1 | head -500
+      # --- Build VSTGUI via CMake (debug) ---
+      - name: Build VSTGUI via CMake (debug)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cd target/vstgui_build/release
+          cmake --build . --config Release --target periodic_instruments_editor --verbose 2>&1 | head -100
+        continue-on-error: true
 
       # --- Build Headless Test Example ---
       - name: Build headless test example
