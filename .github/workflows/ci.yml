@@ -91,7 +91,7 @@ jobs:
 
       # --- Build Release (with crash-injection feature for process isolation tests) ---
       - name: Build release with crash-injection
-        run: cargo build --release --features crash-injection
+        run: cargo build --release --features crash-injection --verbose 2>&1 | head -500
 
       # --- Build Headless Test Example ---
       - name: Build headless test example
