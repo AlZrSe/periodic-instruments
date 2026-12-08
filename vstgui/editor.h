@@ -194,6 +194,7 @@ public:
     void layoutElementDetailScreen();
     void layoutPresetBrowserScreen();
     void layoutSettingsScreen();
+    void layoutMacroKnobs();
     void updateLayoutForSize(const VSTGUI::CRect& size);
     
     // Parameter sync

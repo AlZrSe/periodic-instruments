@@ -707,18 +707,11 @@ void PeriodicInstrumentsEditor::createNavBar() {
 void PeriodicInstrumentsEditor::createMacroKnobs() {
     // Knob names for parameters 2,3,4,5 (Mass, Reactivity, State, Radiance)
     const char* macroKnobNames[4] = {"Mass", "Reactivity", "State", "Radiance"};
-    int32_t knobSize = 64;
-    int32_t knobGap = 10;
-    int32_t rightMargin = 20;
-    int32_t knobAreaWidth = 140;
-    int32_t startX = config.width - rightMargin - knobAreaWidth;
     
-    // Master Gain (Parameter 0) - larger, positioned at top right
-    // Use square rect (100x100) to render as circle, not ellipse
-    int32_t gainKnobSize = 100;
+    // Master Gain (Parameter 0) - larger knob at the top of the column.
+    // Rects are placeholders: layoutMacroKnobs() positions everything.
     auto gainKnob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
-        VSTGUI::CRect(config.width - rightMargin - gainKnobSize, 100, 
-                      config.width - rightMargin, 100 + gainKnobSize),
+        VSTGUI::CRect(0, 0, 80, 80),
         this, kParamMasterGain, "Gain"
     ));
     gainKnob->setValueNormalized(0.5f);
@@ -730,14 +723,11 @@ void PeriodicInstrumentsEditor::createMacroKnobs() {
         rootView->addView(knobControls[kParamMasterGain].get());
     }
     
-    // Create macro knobs (parameters 2-5) - stacked vertically on the right, BELOW gain knob
-    int32_t startY = 220; // Below gain knob (ends at y=200) + 20px gap
-    
+    // Create macro knobs (parameters 2-5)
     for (int i = 0; i < 4; ++i) {
         int paramID = kParamMass + i; // 2, 3, 4, 5
         auto knob = VSTGUIUniquePtr<KnobControl>(new KnobControl(
-            VSTGUI::CRect(startX + (knobAreaWidth - knobSize) / 2, startY + i * (knobSize + knobGap),
-                         startX + (knobAreaWidth - knobSize) / 2 + knobSize, startY + i * (knobSize + knobGap) + knobSize),
+            VSTGUI::CRect(0, 0, 64, 64),
             this, paramID, macroKnobNames[i]
         ));
         knob->setValueNormalized(0.5f); // Default value
@@ -748,6 +738,36 @@ void PeriodicInstrumentsEditor::createMacroKnobs() {
             knobControls[paramID]->remember();
             rootView->addView(knobControls[paramID].get());
         }
+    }
+    
+    layoutMacroKnobs();
+}
+
+void PeriodicInstrumentsEditor::layoutMacroKnobs() {
+    // Single right-hand column shared by all knobs, so their centres align.
+    const int32_t rightMargin = 20;
+    const int32_t columnWidth = 140;
+    const int32_t centerX = config.width - rightMargin - columnWidth / 2;
+    
+    const int32_t gainSize = 80;
+    const int32_t knobSize = 64;
+    const int32_t knobGap = 20;
+    const int32_t gainTop = 100;
+    const int32_t macrosTop = gainTop + gainSize + knobGap;
+    
+    if (knobControls[kParamMasterGain]) {
+        knobControls[kParamMasterGain]->setViewSize(VSTGUI::CRect(
+            centerX - gainSize / 2, gainTop,
+            centerX + gainSize / 2, gainTop + gainSize));
+    }
+    
+    for (int i = 0; i < 4; ++i) {
+        int paramID = kParamMass + i;
+        if (!knobControls[paramID]) continue;
+        int32_t top = macrosTop + i * (knobSize + knobGap);
+        knobControls[paramID]->setViewSize(VSTGUI::CRect(
+            centerX - knobSize / 2, top,
+            centerX + knobSize / 2, top + knobSize));
     }
 }
 
@@ -784,9 +804,8 @@ void PeriodicInstrumentsEditor::layoutPeriodicTableScreen() {
         char buf[128];
         sprintf(buf, "pt: after setViewSize check=%.0f,%.0f,%.0f,%.0f", checkRect.left, checkRect.top, checkRect.right, checkRect.bottom);
         editorTrace(buf);
-        // setMouseableArea expects LOCAL coordinates (view's own coordinate system)
-        VSTGUI::CRect localRect(0, 0, tableRect.getWidth(), tableRect.getHeight());
-        periodicTableView.get()->setMouseableArea(localRect);
+        // Mouseable area is in the parent's coordinate space, matching setViewSize.
+        periodicTableView.get()->setMouseableArea(tableRect);
         periodicTableView.get()->invalid(); // Force redraw
     }
 }
@@ -801,8 +820,7 @@ void PeriodicInstrumentsEditor::layoutElementDetailScreen() {
     if (elementDetailView) {
         VSTGUI::CRect detailRect(margin, 60, bounds.right - margin, bounds.bottom - navBarHeight - margin);
         elementDetailView.get()->setViewSize(detailRect);
-        VSTGUI::CRect localRect(0, 0, detailRect.getWidth(), detailRect.getHeight());
-        elementDetailView.get()->setMouseableArea(localRect);
+        elementDetailView.get()->setMouseableArea(detailRect);
     }
 }
 
@@ -816,8 +834,7 @@ void PeriodicInstrumentsEditor::layoutPresetBrowserScreen() {
     if (presetBrowserView) {
         VSTGUI::CRect browserRect(margin, 60, bounds.right - margin, bounds.bottom - navBarHeight - margin);
         presetBrowserView.get()->setViewSize(browserRect);
-        VSTGUI::CRect localRect(0, 0, browserRect.getWidth(), browserRect.getHeight());
-        presetBrowserView.get()->setMouseableArea(localRect);
+        presetBrowserView.get()->setMouseableArea(browserRect);
     }
 }
 
@@ -831,8 +848,7 @@ void PeriodicInstrumentsEditor::layoutSettingsScreen() {
     if (settingsView) {
         VSTGUI::CRect settingsRect(margin, 60, bounds.right - margin, bounds.bottom - navBarHeight - margin);
         settingsView.get()->setViewSize(settingsRect);
-        VSTGUI::CRect localRect(0, 0, settingsRect.getWidth(), settingsRect.getHeight());
-        settingsView.get()->setMouseableArea(localRect);
+        settingsView.get()->setMouseableArea(settingsRect);
     }
 }
 
@@ -845,6 +861,7 @@ void PeriodicInstrumentsEditor::updateLayoutForSize(const VSTGUI::CRect& size) {
     layoutElementDetailScreen();
     layoutPresetBrowserScreen();
     layoutSettingsScreen();
+    layoutMacroKnobs();
     
     // Update nav bar
     if (navBar) {
@@ -854,33 +871,6 @@ void PeriodicInstrumentsEditor::updateLayoutForSize(const VSTGUI::CRect& size) {
             if (navButtons[i]) {
                 navButtons[i].get()->setViewSize(VSTGUI::CRect(i * buttonWidth, 0, (i + 1) * buttonWidth, 50));
             }
-        }
-    }
-    
-    // Update knob positions
-    int32_t knobSize = 64;
-    int32_t knobGap = 10;
-    int32_t rightMargin = 20;
-    int32_t knobAreaWidth = 140;
-    int32_t startX = config.width - rightMargin - knobAreaWidth;
-    
-    // Master gain knob - top right
-    if (knobControls[kParamMasterGain]) {
-        knobControls[kParamMasterGain].get()->setViewSize(VSTGUI::CRect(
-            config.width - 150, 100, config.width - 30, 200
-        ));
-    }
-    
-    // Macro knobs (parameters 2-5) - stacked vertically below gain knob
-    int32_t startY = 220; // Below gain knob (ends at y=200) + 20px gap
-    
-    for (int i = 0; i < 4; ++i) {
-        int paramID = kParamMass + i;
-        if (knobControls[paramID]) {
-            knobControls[paramID].get()->setViewSize(VSTGUI::CRect(
-                startX + (knobAreaWidth - knobSize) / 2, startY + i * (knobSize + knobGap),
-                startX + (knobAreaWidth - knobSize) / 2 + knobSize, startY + i * (knobSize + knobGap) + knobSize
-            ));
         }
     }
     

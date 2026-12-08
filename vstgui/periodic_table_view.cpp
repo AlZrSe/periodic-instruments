@@ -363,9 +363,10 @@ void PeriodicTableView::setViewSize(const VSTGUI::CRect& rect, bool invalid) {
     }
     
     VSTGUI::CView::setViewSize(newRect, invalid);
-    // Mouse events are delivered in the view's local coordinate space, so the
-    // mouseable area must be local too (not the parent-space rect).
-    setMouseableArea(VSTGUI::CRect(0, 0, newRect.getWidth(), newRect.getHeight()));
+    // The mouseable area is checked against positions in the parent's
+    // coordinate space, so it must be the view rect itself - not a local
+    // (0-based) rect.
+    setMouseableArea(newRect);
     layoutValid = false;
     recalculateLayout();
 }
@@ -409,13 +410,19 @@ uint8_t PeriodicTableView::hitTest(const VSTGUI::CPoint& point) const {
         const_cast<PeriodicTableView*>(this)->recalculateLayout();
     }
     
+    // Mouse events are delivered in the parent's coordinate space (VSTGUI
+    // only offsets by each container's origin), while the cell rects are
+    // local to this view. Convert before testing.
+    VSTGUI::CRect viewRect = getViewSize();
+    VSTGUI::CPoint localPoint(point.x - viewRect.left, point.y - viewRect.top);
+    
     // Main table
     for (uint8_t z = 1; z <= 94; ++z) {
         const ElementData& element = getElementData(z);
         if (element.position.isFBlock) continue;
         
         VSTGUI::CRect cellRect = getCellRect(cachedLayout, element.position);
-        if (cellRect.pointInside(point)) {
+        if (cellRect.pointInside(localPoint)) {
             return z;
         }
     }
@@ -426,7 +433,7 @@ uint8_t PeriodicTableView::hitTest(const VSTGUI::CPoint& point) const {
         if (!element.position.isFBlock) continue;
         
         VSTGUI::CRect cellRect = getCellRect(cachedLayout, element.position);
-        if (cellRect.pointInside(point)) {
+        if (cellRect.pointInside(localPoint)) {
             return z;
         }
     }
