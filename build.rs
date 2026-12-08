@@ -153,7 +153,7 @@ fn build_vstgui() {
         "libperiodic_instruments_editor.a"
     };
     let lib_path = manifest_dir.join("target").join(cmake_profile).join(lib_name);
-    let lib_path_alt = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(&profile).join(lib_name);
+    let lib_path_alt = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(cmake_profile).join(lib_name);
     
     println!("cargo:info=Checking for VSTGUI library at: {}", lib_path.display());
     println!("cargo:info=Checking for VSTGUI library alt at: {}", lib_path_alt.display());
