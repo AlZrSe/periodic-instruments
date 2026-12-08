@@ -104,17 +104,6 @@ jobs:
           cd target/vstgui_build/release
           cmake --build . --config Release --target periodic_instruments_editor --verbose 2>&1 | head -100
         continue-on-error: true
-      
-      - name: Verify VSTGUI library exists
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          echo "Checking for library at target/Release/libperiodic_instruments_editor.a"
-          ls -la target/Release/libperiodic_instruments_editor.a 2>/dev/null || echo "NOT FOUND"
-          echo "Checking for library at target/vstgui_build/release/vst3sdk/vstgui4/vstgui/uidescription/Release/libperiodic_instruments_editor.a"
-          ls -la target/vstgui_build/release/vst3sdk/vstgui4/vstgui/uidescription/Release/libperiodic_instruments_editor.a 2>/dev/null || echo "NOT FOUND"
-          echo "Checking for library at target/vstgui_build/release/vst3sdk/vstgui4/vstgui/lib/Release/libperiodic_instruments_editor.a"
-          ls -la target/vstgui_build/release/vst3sdk/vstgui4/vstgui/lib/Release/libperiodic_instruments_editor.a 2>/dev/null || echo "NOT FOUND"
-        continue-on-error: true
 
       # --- Build Headless Test Example (disabled - requires VSTGUI editor lib) ---
       - name: Build headless test example
