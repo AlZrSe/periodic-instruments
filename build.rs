@@ -138,9 +138,25 @@ fn build_vstgui() {
     
     let build_dir = manifest_dir.join("target").join("vstgui_build").join(&profile);
     std::fs::create_dir_all(&build_dir).ok();
-
+    
+    // Check if VSTGUI library already exists (built by CI or previous build)
+    let lib_name = if cfg!(target_os = "windows") {
+        "periodic_instruments_editor.lib"
+    } else {
+        "libperiodic_instruments_editor.a"
+    };
+    let lib_path = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(&profile).join(lib_name);
+    let lib_path_alt = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(&profile).join(lib_name);
+    
+    if lib_path.exists() && lib_path_alt.exists() {
+        println!("cargo:info=VSTGUI4 libraries already exist, skipping CMake build");
+        println!("cargo:rustc-link-search=native={}", lib_path.parent().unwrap().display());
+        println!("cargo:rustc-link-search=native={}", lib_path_alt.parent().unwrap().display());
+        return;
+    }
+    
     println!("cargo:info=Building VSTGUI4 via CMake in {}", build_dir.display());
-
+    
     // Configure CMake
     let mut cmake_cmd = Command::new("cmake");
     cmake_cmd
@@ -151,28 +167,29 @@ fn build_vstgui() {
             "-DCMAKE_BUILD_TYPE=",
             "-DVST3_SDK=",
         ]);
-
+    
     // Add VST3_SDK if found
     if let Some(sdk) = find_vst3_sdk() {
         cmake_cmd.arg(format!("-DVST3_SDK={}", sdk.display()));
     }
-
+    
     // Platform-specific generator
     if cfg!(target_os = "windows") {
         cmake_cmd.args(["-G", "Visual Studio 17 2022", "-A", "x64"]);
     }
-
+    
     let cmake_status = cmake_cmd.status();
     if !cmake_status.map(|s| s.success()).unwrap_or(false) {
-        println!("cargo:warning=CMake configure failed, continuing anyway (VSTGUI may already be built)");
+        println!("cargo:warning=CMake configure failed");
+        return;
     }
-
+    
     // Build
     let mut build_cmd = Command::new("cmake");
     build_cmd
         .current_dir(&manifest_dir)
         .args(["--build", build_dir.to_str().unwrap(), "--config", &profile, "--target", "periodic_instruments_editor"]);
-
+    
     let build_status = build_cmd.status();
     if !build_status.map(|s| s.success()).unwrap_or(false) {
         println!("cargo:warning=CMake build failed for VSTGUI editor");
