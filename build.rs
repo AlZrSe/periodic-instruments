@@ -155,6 +155,11 @@ fn build_vstgui() {
     let lib_path = manifest_dir.join("target").join(cmake_profile).join(lib_name);
     let lib_path_alt = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(&profile).join(lib_name);
     
+    println!("cargo:info=Checking for VSTGUI library at: {}", lib_path.display());
+    println!("cargo:info=Checking for VSTGUI library alt at: {}", lib_path_alt.display());
+    println!("cargo:info=lib_path exists: {}", lib_path.exists());
+    println!("cargo:info=lib_path_alt exists: {}", lib_path_alt.exists());
+    
     if lib_path.exists() && lib_path_alt.exists() {
         println!("cargo:info=VSTGUI4 libraries already exist, skipping CMake build");
         println!("cargo:rustc-link-search=native={}", lib_path.parent().unwrap().display());
