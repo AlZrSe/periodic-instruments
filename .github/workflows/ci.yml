@@ -90,12 +90,12 @@ jobs:
         if: matrix.os == 'windows-latest'
         uses: ilammy/msvc-dev-cmd@v1
 
-      # --- Build VSTGUI via CMake (debug) ---
-      - name: Build VSTGUI via CMake (debug)
+      # --- Build VSTGUI via CMake (debug configure) ---
+      - name: Build VSTGUI via CMake (debug configure)
         if: matrix.os == 'ubuntu-latest'
         run: |
           cd target/vstgui_build/release
-          cmake --build . --config Release --target periodic_instruments_editor --verbose 2>&1 | head -100
+          cmake ../../.. -DCMAKE_BUILD_TYPE=Release -DVST3_SDK=../../../vst3sdk 2>&1 | head -100
         continue-on-error: true
 
       # --- Build Headless Test Example ---
