@@ -1,0 +1,59 @@
+//
+// Preset Browser View Implementation - Placeholder for preset management
+//
+
+#include "preset_browser_view.h"
+
+namespace PeriodicInstruments {
+
+PresetBrowserView::PresetBrowserView(const VSTGUI::CRect& size)
+    : VSTGUI::CViewContainer(size)
+    , backgroundColor(0x12, 0x12, 0x16, 0xFF)
+    , textColor(0xF0, 0xF0, 0xF0, 0xFF)
+    , secondaryTextColor(0xB4, 0xB4, 0xBE, 0xFF) {
+    
+    setBackgroundColor(backgroundColor);
+    setMouseEnabled(true);
+    setMouseableArea(size);
+    
+    createPlaceholderUI();
+}
+
+PresetBrowserView::~PresetBrowserView() = default;
+
+void PresetBrowserView::draw(VSTGUI::CDrawContext* context) {
+    VSTGUI::CViewContainer::draw(context);
+    
+    // Draw background
+    VSTGUI::CRect viewRect = getViewSize();
+    context->setFillColor(backgroundColor);
+    context->drawRect(viewRect, VSTGUI::kDrawFilled);
+}
+
+void PresetBrowserView::createPlaceholderUI() {
+    VSTGUI::CRect viewSize = getViewSize();
+    int32_t margin = 20;
+    int32_t lineHeight = 28;
+    int32_t currentY = margin;
+    int32_t labelWidth = viewSize.getWidth() - 2 * margin;
+    
+    // Fonts
+    VSTGUI::CFontRef titleFont = VSTGUI::kNormalFontBig;
+    VSTGUI::CFontRef labelFont = VSTGUI::kNormalFont;
+    VSTGUI::CFontRef smallFont = VSTGUI::kNormalFontSmall;
+    
+    // Title
+    auto title = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 20, 400, 50), VSTGUI::UTF8String("Preset Browser"));
+    title->setFont(VSTGUI::kNormalFontVeryBig);
+    title->setFontColor(VSTGUI::CColor(0xF0, 0xF0, 0xF0, 0xFF));
+    addView(title);
+    
+    // Placeholder text
+    VSTGUI::UTF8String placeholder = "Preset browser coming soon...\n\nThis will include:\n• Factory presets per element\n• User preset save/load\n• Category filtering\n• Search functionality";
+    auto placeholderLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(20, 60, 600, 300), VSTGUI::UTF8String(placeholder));
+    placeholderLabel->setFont(VSTGUI::kNormalFont);
+    placeholderLabel->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
+    addView(placeholderLabel);
+}
+
+} // namespace PeriodicInstruments
