@@ -100,11 +100,25 @@ elseif(UNIX)
     )
 endif()
 
-# Set output directory to be near the Rust build output
+# Set output directory to be near the Rust build output.
+# build.rs passes PERIODIC_EDITOR_OUTPUT_DIR explicitly (the Cargo target
+# profile dir, e.g. <target>/Release). Do NOT use ${CMAKE_CFG_INTDIR} here:
+# with the Visual Studio generator CMake already appends the configuration
+# subdir, so "${CMAKE_BINARY_DIR}/../../target/${CMAKE_CFG_INTDIR}"
+# landed the .lib in <target>/target/<config>/<config>, which build.rs
+# never searched -> LNK1181: cannot open input file
+# "periodic_instruments_editor.lib".
+# Fallback: <source>/../.. from the CMake binary dir
+# (<target>/vstgui_build/<profile> -> <target>).
+if(DEFINED PERIODIC_EDITOR_OUTPUT_DIR AND PERIODIC_EDITOR_OUTPUT_DIR)
+    set(_pio_editor_out "${PERIODIC_EDITOR_OUTPUT_DIR}")
+else()
+    set(_pio_editor_out "${CMAKE_BINARY_DIR}/../..")
+endif()
 set_target_properties(periodic_instruments_editor PROPERTIES
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/../../target/${CMAKE_CFG_INTDIR}"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/../../target/${CMAKE_CFG_INTDIR}"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/../../target/${CMAKE_CFG_INTDIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${_pio_editor_out}"
+    LIBRARY_OUTPUT_DIRECTORY "${_pio_editor_out}"
+    RUNTIME_OUTPUT_DIRECTORY "${_pio_editor_out}"
 )
 
 # Install target (optional, for CI)

@@ -65,19 +65,13 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=Foundation");
     }
 
-    // Link search path for the static library
-    let target_dir = env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string());
-    let profile = env::var("PROFILE").unwrap_or_else(|_| "release".to_string());
-    let out_dir = PathBuf::from(&target_dir).join(&profile);
-    println!("cargo:rustc-link-search=native={}", out_dir.display());
-    
-    // VSTGUI library search paths
-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    let vstgui_lib_dir = manifest_dir.join("target").join("vstgui_build").join(&profile).join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(&profile);
-    println!("cargo:rustc-link-search=native={}", vstgui_lib_dir.display());
-    
-    let vstgui_uidesc_lib_dir = manifest_dir.join("target").join("vstgui_build").join(&profile).join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(&profile);
-    println!("cargo:rustc-link-search=native={}", vstgui_uidesc_lib_dir.display());
+    // Link search paths for periodic_instruments_editor / vstgui /
+    // vstgui_uidescription are emitted by build_vstgui() above, based on
+    // where the libraries actually are on disk. Hard-coding them here
+    // (e.g. ".../lib/release" while CMake writes ".../lib/Release", or
+    // "target/release" while CMake wrote the editor lib elsewhere) is
+    // what caused: LINK : fatal error LNK1181: cannot open input file
+    // "periodic_instruments_editor.lib".
 
     // Post-build: create VST3 bundle
     if env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default() != "wasm" {
@@ -129,79 +123,244 @@ fn find_vst3_sdk() -> Option<PathBuf> {
     default_paths.into_iter().find(|path| path.exists())
 }
 
-/// Build VSTGUI4 via CMake
+/// Absolute Cargo target directory, honouring CARGO_TARGET_DIR.
+fn cargo_target_dir(manifest_dir: &Path) -> PathBuf {
+    match env::var("CARGO_TARGET_DIR") {
+        Ok(dir) if !dir.is_empty() => {
+            let path = PathBuf::from(dir);
+            if path.is_absolute() {
+                path
+            } else {
+                manifest_dir.join(path)
+            }
+        }
+        _ => manifest_dir.join("target"),
+    }
+}
+
+/// CMake/MSBuild configuration name for a Cargo profile.
+/// Cargo uses lowercase ("release"/"debug"); CMake VS generator and its
+/// output dirs use "Release"/"Debug". Mixing them up produced paths like
+/// target/target/release/Release/ and link-search dirs that never match.
+fn cmake_profile_name(profile: &str) -> String {
+    match profile {
+        "release" => "Release".to_string(),
+        "debug" => "Debug".to_string(),
+        other => {
+            let mut chars = other.chars();
+            match chars.next() {
+                Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
+                None => other.to_string(),
+            }
+        }
+    }
+}
+
+fn static_lib_file_name(stem: &str) -> String {
+    if cfg!(target_os = "windows") {
+        format!("{stem}.lib")
+    } else {
+        format!("lib{stem}.a")
+    }
+}
+
+/// Candidate locations (most likely first) for a built static library.
+/// Covers the intended output dir, the Cargo profile dir (whose case
+/// differs on Windows), and the legacy double-`target/` location left
+/// by the old ARCHIVE_OUTPUT_DIRECTORY, so stale build trees keep working.
+fn lib_candidates(
+    manifest_dir: &Path,
+    target_root: &Path,
+    build_dir: &Path,
+    profile: &str,
+    cmake_profile: &str,
+    stem: &str,
+) -> Vec<PathBuf> {
+    let file = static_lib_file_name(stem);
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    let mut push = |dir: PathBuf| {
+        let path = dir.join(&file);
+        if !candidates.contains(&path) {
+            candidates.push(path);
+        }
+    };
+
+    // periodic_instruments_editor: PERIODIC_EDITOR_OUTPUT_DIR passed to CMake
+    // is <target_root>/<cmake_profile>; multi-config generators may append
+    // the configuration subdir themselves, so check both shapes.
+    // vstgui / vstgui_uidescription live under the CMake build tree.
+    let bases: Vec<PathBuf> = if stem == "periodic_instruments_editor" {
+        vec![
+            target_root.join(cmake_profile),
+            target_root.join(profile),
+            target_root.join("target").join(profile).join(cmake_profile),
+            target_root.join("target").join(cmake_profile),
+            target_root.join("target").join(profile),
+            build_dir.join("vstgui").join(cmake_profile),
+            build_dir.join("vstgui").join(profile),
+            build_dir.join(cmake_profile),
+            manifest_dir.join("target").join(cmake_profile),
+            manifest_dir.join("target").join(profile),
+        ]
+    } else if stem == "vstgui" {
+        vec![
+            build_dir
+                .join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(cmake_profile),
+            build_dir
+                .join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(profile),
+            build_dir.join("vstgui").join("lib").join(cmake_profile),
+        ]
+    } else {
+        // vstgui_uidescription
+        vec![
+            build_dir
+                .join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(cmake_profile),
+            build_dir
+                .join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(profile),
+            build_dir.join("vstgui").join("uidescription").join(cmake_profile),
+        ]
+    };
+    for base in bases {
+        push(base.clone());
+        // Multi-config generators appending <config> to the intended dir.
+        push(base.join(cmake_profile));
+        push(base.join(profile));
+    }
+    candidates
+}
+
+fn find_lib(candidates: &[PathBuf]) -> Option<PathBuf> {
+    candidates.iter().find(|path| path.exists()).cloned()
+}
+
+/// Build VSTGUI4 via CMake, emit link-search dirs for the libraries it
+/// produced, and panic with an actionable message if anything is missing.
+///
+/// Previously this only printed `cargo:warning=` on CMake failure and
+/// returned, after which main() unconditionally told rustc to link
+/// `periodic_instruments_editor.lib` from a hand-computed directory that
+/// did not contain it. The result was the opaque downstream error:
+///   LINK : fatal error LNK1181: cannot open input file
+///          "periodic_instruments_editor.lib"
 fn build_vstgui() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    let target_dir = env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string());
     let profile = env::var("PROFILE").unwrap_or_else(|_| "release".to_string());
-    let out_dir = PathBuf::from(&target_dir).join(&profile);
-    
-    let build_dir = manifest_dir.join("target").join("vstgui_build").join(&profile);
+    let cmake_profile = cmake_profile_name(&profile);
+    let target_root = cargo_target_dir(&manifest_dir);
+    let build_dir = target_root.join("vstgui_build").join(&profile);
     std::fs::create_dir_all(&build_dir).ok();
-    
-    // Check if VSTGUI library already exists (built by CI or previous build)
-    // CMake outputs to target/Release/ per ARCHIVE_OUTPUT_DIRECTORY in CMakeLists.txt
-    // Note: CMake uses uppercase "Release"/"Debug" while cargo profile is lowercase
-    let cmake_profile = match profile.as_str() {
-        "release" => "Release",
-        "debug" => "Debug",
-        _ => &profile,
-    };
-    let lib_name = if cfg!(target_os = "windows") {
-        "periodic_instruments_editor.lib"
-    } else {
-        "libperiodic_instruments_editor.a"
-    };
-    let lib_path = manifest_dir.join("target").join(cmake_profile).join(lib_name);
-    let lib_path_alt = build_dir.join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(cmake_profile).join(lib_name);
-    
-    if lib_path.exists() && lib_path_alt.exists() {
+
+    let editor_candidates = lib_candidates(
+        &manifest_dir, &target_root, &build_dir, &profile, &cmake_profile,
+        "periodic_instruments_editor",
+    );
+    let vstgui_candidates = lib_candidates(
+        &manifest_dir, &target_root, &build_dir, &profile, &cmake_profile, "vstgui",
+    );
+    let uidesc_candidates = lib_candidates(
+        &manifest_dir, &target_root, &build_dir, &profile, &cmake_profile,
+        "vstgui_uidescription",
+    );
+
+    let mut editor = find_lib(&editor_candidates);
+    let mut vstgui = find_lib(&vstgui_candidates);
+    let mut uidesc = find_lib(&uidesc_candidates);
+
+    if editor.is_some() && vstgui.is_some() && uidesc.is_some() {
         println!("cargo:info=VSTGUI4 libraries already exist, skipping CMake build");
-        println!("cargo:rustc-link-search=native={}", lib_path.parent().unwrap().display());
-        println!("cargo:rustc-link-search=native={}", lib_path_alt.parent().unwrap().display());
-        return;
-    }
-    
-    println!("cargo:info=Building VSTGUI4 via CMake in {}", build_dir.display());
-    
-    // Configure CMake
-    let mut cmake_cmd = Command::new("cmake");
-    cmake_cmd
-        .current_dir(&manifest_dir)
-        .args([
-            "-B", build_dir.to_str().unwrap(),
-            "-S", manifest_dir.to_str().unwrap(),
-            "-DCMAKE_BUILD_TYPE=",
-            "-DVST3_SDK=",
-        ]);
-    
-    // Add VST3_SDK if found
-    if let Some(sdk) = find_vst3_sdk() {
-        cmake_cmd.arg(format!("-DVST3_SDK={}", sdk.display()));
-    }
-    
-    // Platform-specific generator
-    if cfg!(target_os = "windows") {
-        cmake_cmd.args(["-G", "Visual Studio 17 2022", "-A", "x64"]);
-    }
-    
-    let cmake_status = cmake_cmd.status();
-    if !cmake_status.map(|s| s.success()).unwrap_or(false) {
-        println!("cargo:warning=CMake configure failed");
-        return;
-    }
-    
-    // Build
-    let mut build_cmd = Command::new("cmake");
-    build_cmd
-        .current_dir(&manifest_dir)
-        .args(["--build", build_dir.to_str().unwrap(), "--config", &profile, "--target", "periodic_instruments_editor"]);
-    
-    let build_status = build_cmd.status();
-    if !build_status.map(|s| s.success()).unwrap_or(false) {
-        println!("cargo:warning=CMake build failed for VSTGUI editor");
     } else {
+        println!("cargo:info=Building VSTGUI4 via CMake in {}", build_dir.display());
+
+        // Where the editor static lib must land: <target>/<CMakeProfile>.
+        // Passed explicitly so CMake does not guess from a relative path.
+        let editor_out_dir = target_root.join(&cmake_profile);
+
+        // Configure CMake
+        let mut cmake_cmd = Command::new("cmake");
+        cmake_cmd
+            .current_dir(&manifest_dir)
+            .args([
+                "-B", build_dir.to_str().unwrap(),
+                "-S", manifest_dir.to_str().unwrap(),
+                "-DCMAKE_BUILD_TYPE=",
+                &format!("-DPERIODIC_EDITOR_OUTPUT_DIR={}", editor_out_dir.display()),
+            ]);
+
+        // Add VST3_SDK if found
+        if let Some(sdk) = find_vst3_sdk() {
+            cmake_cmd.arg(format!("-DVST3_SDK={}", sdk.display()));
+        }
+
+        // Platform-specific generator
+        if cfg!(target_os = "windows") {
+            cmake_cmd.args(["-G", "Visual Studio 17 2022", "-A", "x64"]);
+        }
+
+        let cmake_status = cmake_cmd.status();
+        if !cmake_status.map(|s| s.success()).unwrap_or(false) {
+            panic!(
+                "CMake configure for VSTGUI failed (see CMake output above). \
+                 Cannot link periodic_instruments_editor.lib without it. \
+                 Build dir: {}",
+                build_dir.display()
+            );
+        }
+
+        // Build. Use the CMake-capitalised config name: passing Cargo's
+        // lowercase "release" made MSBuild use it verbatim as a directory
+        // segment ($(Configuration)=release), doubling the config subdir.
+        let mut build_cmd = Command::new("cmake");
+        build_cmd
+            .current_dir(&manifest_dir)
+            .args(["--build", build_dir.to_str().unwrap(), "--config", &cmake_profile, "--target", "periodic_instruments_editor"]);
+
+        let build_status = build_cmd.status();
+        if !build_status.map(|s| s.success()).unwrap_or(false) {
+            panic!(
+                "CMake build of periodic_instruments_editor failed \
+                 (see CMake/MSBuild output above). Cannot link \
+                 periodic_instruments_editor.lib without it."
+            );
+        }
         println!("cargo:info=VSTGUI4 editor built successfully");
+
+        editor = find_lib(&editor_candidates);
+        vstgui = find_lib(&vstgui_candidates);
+        uidesc = find_lib(&uidesc_candidates);
+    }
+
+    // Fail loudly here, pointing at the exact missing file(s), instead of
+    // letting link.exe fail with LNK1181 against a bare library name.
+    let mut missing: Vec<String> = Vec::new();
+    let mut emit_search = |lib: &Option<PathBuf>, stem: &str, candidates: &[PathBuf]| {
+        match lib {
+            Some(path) => {
+                if let Some(dir) = path.parent() {
+                    println!("cargo:rustc-link-search=native={}", dir.display());
+                }
+            }
+            None => {
+                let tried: Vec<String> = candidates
+                    .iter()
+                    .take(6)
+                    .map(|p| p.display().to_string())
+                    .collect();
+                missing.push(format!("{stem} (looked in: {})", tried.join(", ")));
+            }
+        }
+    };
+    emit_search(&editor, "periodic_instruments_editor.lib", &editor_candidates);
+    emit_search(&vstgui, "vstgui.lib", &vstgui_candidates);
+    emit_search(&uidesc, "vstgui_uidescription.lib", &uidesc_candidates);
+
+    if !missing.is_empty() {
+        panic!(
+            "VSTGUI static libraries not found after CMake build: {}. \
+             The CMake build reported success but did not produce the \
+             expected libraries. Check the CMake output above and the \
+             ARCHIVE_OUTPUT_DIRECTORY in vstgui/CMakeLists.txt.",
+            missing.join("; ")
+        );
     }
 }
 
