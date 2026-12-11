@@ -3,13 +3,16 @@
 //! Classic subtractive voice: Oscillator → Filter → Amp Envelope
 //! Uses existing Oscillator, Filter, and Envelope from core.
 
-use crate::core::engine::{EngineKind, VoiceEngine, PatchError};
 use crate::core::element_config::VoiceParams;
-use crate::elements::mapping::{ElementPatch, OscillatorPatch, FilterPatch, EnvelopePatch, FxChainPatch, default_macro_mod_ranges, MacroKnobs};
-use crate::core::oscillator::Oscillator;
-use crate::core::filter::Filter;
+use crate::core::engine::{EngineKind, PatchError, VoiceEngine};
 use crate::core::envelope::{Adsr, Stage};
+use crate::core::filter::Filter;
+use crate::core::oscillator::Oscillator;
 use crate::core::patch::Patch;
+use crate::elements::mapping::{
+    default_macro_mod_ranges, ElementPatch, EnvelopePatch, FilterPatch, FxChainPatch, MacroKnobs,
+    OscillatorPatch,
+};
 
 /// Subtractive synthesis engine.
 /// One oscillator, one filter (SVF), one amplitude envelope per voice.
@@ -47,10 +50,12 @@ impl SubtractiveEngine {
     /// Update engine parameters from VoiceParams (called per block or on parameter change).
     fn update_params(&mut self, params: &VoiceParams) {
         // Oscillator waveform from patch
-        self.oscillator.set_waveform(params.patch.oscillator.waveform);
+        self.oscillator
+            .set_waveform(params.patch.oscillator.waveform);
 
         // Filter: cutoff and resonance from VoiceParams effective_* methods
-        self.filter.set_cutoff(params.effective_cutoff(), self.sample_rate);
+        self.filter
+            .set_cutoff(params.effective_cutoff(), self.sample_rate);
         self.filter.set_resonance(params.effective_resonance());
 
         // Envelope times from VoiceParams
@@ -127,7 +132,8 @@ impl VoiceEngine for SubtractiveEngine {
         self.update_params(params);
 
         // Set oscillator frequency
-        self.oscillator.set_frequency(self.note_freq, self.sample_rate);
+        self.oscillator
+            .set_frequency(self.note_freq, self.sample_rate);
         self.oscillator.reset_phase();
 
         // Trigger envelope attack
@@ -165,8 +171,11 @@ impl VoiceEngine for SubtractiveEngine {
 mod tests {
     use super::*;
     use crate::core::element_config::VoiceParams;
-    use crate::elements::mapping::{ElementPatch, OscillatorPatch, FilterPatch, EnvelopePatch, FxChainPatch, default_macro_mod_ranges, MacroKnobs};
     use crate::core::oscillator::Waveform;
+    use crate::elements::mapping::{
+        default_macro_mod_ranges, ElementPatch, EnvelopePatch, FilterPatch, FxChainPatch,
+        MacroKnobs, OscillatorPatch,
+    };
 
     fn create_test_patch(waveform: Waveform) -> ElementPatch {
         ElementPatch {

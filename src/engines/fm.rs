@@ -4,10 +4,10 @@
 //! Both operators use Sine waveforms.
 //! Ratio controlled by Radiance, Modulation Index by Reactivity.
 
-use crate::core::engine::{EngineKind, VoiceEngine, PatchError};
 use crate::core::element_config::VoiceParams;
-use crate::core::oscillator::{Oscillator, Waveform};
+use crate::core::engine::{EngineKind, PatchError, VoiceEngine};
 use crate::core::envelope::{Adsr, Stage};
+use crate::core::oscillator::{Oscillator, Waveform};
 use crate::core::patch::Patch;
 
 /// FM synthesis engine with 2 operators (Carrier + Modulator).
@@ -96,7 +96,8 @@ impl FMEngine {
     /// Update oscillator frequencies based on base_freq and ratio.
     fn update_frequencies(&mut self) {
         self.carrier.set_frequency(self.base_freq, self.sample_rate);
-        self.modulator.set_frequency(self.base_freq * self.ratio, self.sample_rate);
+        self.modulator
+            .set_frequency(self.base_freq * self.ratio, self.sample_rate);
     }
 
     /// Convert MIDI note to frequency (Hz).
@@ -140,18 +141,19 @@ impl VoiceEngine for FMEngine {
             // We implement phase modulation by temporarily adjusting carrier phase increment
             // This is a simplified approach - proper FM would use a dedicated phase modulation oscillator
             let mod_signal = mod_sample * self.mod_index;
-            
+
             // Store original phase increment
             let orig_phase_inc = self.carrier.phase_inc();
-            
+
             // Apply phase modulation: phase_inc = base_phase_inc * (1 + mod_signal * modulation_depth)
             // modulation_depth of 0.1 means ±10% frequency deviation
             let modulation_depth = 0.1;
-            let modulated_phase_inc = (orig_phase_inc as f64 * (1.0 + mod_signal as f64 * modulation_depth)) as u64;
+            let modulated_phase_inc =
+                (orig_phase_inc as f64 * (1.0 + mod_signal as f64 * modulation_depth)) as u64;
             self.carrier.set_phase_inc(modulated_phase_inc);
-            
+
             let carrier_sample = self.carrier.next_sample();
-            
+
             // Restore original phase increment
             self.carrier.set_phase_inc(orig_phase_inc);
 
@@ -282,7 +284,7 @@ mod tests {
         let mut params = VoiceParams::default();
         params.master_gain = 1.0;
         params.reactivity = 0.5; // Some modulation
-        params.radiance = 0.5;   // Ratio 1.0
+        params.radiance = 0.5; // Ratio 1.0
         let mut output = [0.0f32; 1024];
 
         engine.note_on(69, 127, &params); // A4

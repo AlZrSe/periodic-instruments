@@ -292,7 +292,11 @@ pub mod voice_manager {
 
             // Create engine for this voice based on current category
             let kind = crate::core::engine_factory::engine_for_category(self.current_category);
-            self.voices[voice_idx].engine = Some(crate::core::engine_factory::create_engine(kind, self.sample_rate, None));
+            self.voices[voice_idx].engine = Some(crate::core::engine_factory::create_engine(
+                kind,
+                self.sample_rate,
+                None,
+            ));
             self.voices[voice_idx].engine_kind = Some(kind);
         }
 
@@ -527,7 +531,11 @@ pub mod voice_manager {
 
             for voice in &mut self.voices {
                 if voice.active {
-                    voice.engine = Some(crate::core::engine_factory::create_engine(new_kind, self.sample_rate, None));
+                    voice.engine = Some(crate::core::engine_factory::create_engine(
+                        new_kind,
+                        self.sample_rate,
+                        None,
+                    ));
                     voice.engine_kind = Some(new_kind);
                 }
             }
@@ -547,7 +555,10 @@ pub mod voice_manager {
 
         /// Call engine.note_on for all active voices with current VoiceParams
         /// Called from processor at start of render block
-        pub fn trigger_engine_note_on(&mut self, params: &crate::core::element_config::VoiceParams) {
+        pub fn trigger_engine_note_on(
+            &mut self,
+            params: &crate::core::element_config::VoiceParams,
+        ) {
             for voice in &mut self.voices {
                 if voice.active && !voice.release_phase {
                     if let Some(engine) = &mut voice.engine {
@@ -639,25 +650,25 @@ pub use voice::Voice as LegacyVoice;
 
 // Voice manager is defined inline above (lines 4-482)
 // Re-export voice manager types from the inline module
-pub use self::voice_manager::{VoiceManager, Voice, MidiEvent, MAX_VOICES};
+pub use self::voice_manager::{MidiEvent, Voice, VoiceManager, MAX_VOICES};
 
 /// Synthesis engine abstraction (EngineKind, VoiceEngine trait)
 pub mod engine;
 
 // Re-export engine types
-pub use engine::{EngineKind, VoiceEngine, PatchError};
+pub use engine::{EngineKind, PatchError, VoiceEngine};
 
 /// Engine factory (category -> kind mapping, engine creation)
 pub mod engine_factory;
 
 // Re-export factory functions
-pub use engine_factory::{engine_for_category, create_engine, create_engine_for_element};
+pub use engine_factory::{create_engine, create_engine_for_element, engine_for_category};
 
 /// Patch/preset data structures
 pub mod patch;
 
 // Re-export patch types
-pub use patch::{Patch, SubtractivePatch, FMPatch};
+pub use patch::{FMPatch, Patch, SubtractivePatch};
 
 #[cfg(test)]
 mod tests {

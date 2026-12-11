@@ -37,7 +37,7 @@ pub struct ElementSpec {
     pub electronegativity: f32,
     /// First ionization energy in eV (e.g., 13.598 for H)
     pub ionization_energy: f32,
-    /// Density in g/cm³ at STP (0.0 for gases/synthetics where not meaningful)
+    /// Density at STP: g/cm³ for solids/liquids, g/L for gases (CRC convention)
     pub density: f32,
     /// Melting point in Kelvin (0.0 if sublimes or synthetic)
     pub melting_point: f32,

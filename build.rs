@@ -85,7 +85,10 @@ fn find_vst3_sdk() -> Option<PathBuf> {
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let submodule_path = PathBuf::from(&manifest_dir).join("vst3sdk");
     if submodule_path.exists() && submodule_path.join("public.sdk").exists() {
-        println!("cargo:info=Found VST3 SDK in submodule: {}", submodule_path.display());
+        println!(
+            "cargo:info=Found VST3 SDK in submodule: {}",
+            submodule_path.display()
+        );
         return Some(submodule_path);
     }
 
@@ -205,19 +208,38 @@ fn lib_candidates(
     } else if stem == "vstgui" {
         vec![
             build_dir
-                .join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(cmake_profile),
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
+                .join("lib")
+                .join(cmake_profile),
             build_dir
-                .join("vst3sdk").join("vstgui4").join("vstgui").join("lib").join(profile),
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
+                .join("lib")
+                .join(profile),
             build_dir.join("vstgui").join("lib").join(cmake_profile),
         ]
     } else {
         // vstgui_uidescription
         vec![
             build_dir
-                .join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(cmake_profile),
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
+                .join("uidescription")
+                .join(cmake_profile),
             build_dir
-                .join("vst3sdk").join("vstgui4").join("vstgui").join("uidescription").join(profile),
-            build_dir.join("vstgui").join("uidescription").join(cmake_profile),
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
+                .join("uidescription")
+                .join(profile),
+            build_dir
+                .join("vstgui")
+                .join("uidescription")
+                .join(cmake_profile),
         ]
     };
     for base in bases {
@@ -243,6 +265,7 @@ fn find_lib(candidates: &[PathBuf]) -> Option<PathBuf> {
 ///   LINK : fatal error LNK1181: cannot open input file
 ///          "periodic_instruments_editor.lib"
 fn build_vstgui() {
+    #[allow(unused_variables)]
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let profile = env::var("PROFILE").unwrap_or_else(|_| "release".to_string());
     let cmake_profile = cmake_profile_name(&profile);
@@ -251,14 +274,27 @@ fn build_vstgui() {
     std::fs::create_dir_all(&build_dir).ok();
 
     let editor_candidates = lib_candidates(
-        &manifest_dir, &target_root, &build_dir, &profile, &cmake_profile,
+        &manifest_dir,
+        &target_root,
+        &build_dir,
+        &profile,
+        &cmake_profile,
         "periodic_instruments_editor",
     );
     let vstgui_candidates = lib_candidates(
-        &manifest_dir, &target_root, &build_dir, &profile, &cmake_profile, "vstgui",
+        &manifest_dir,
+        &target_root,
+        &build_dir,
+        &profile,
+        &cmake_profile,
+        "vstgui",
     );
     let uidesc_candidates = lib_candidates(
-        &manifest_dir, &target_root, &build_dir, &profile, &cmake_profile,
+        &manifest_dir,
+        &target_root,
+        &build_dir,
+        &profile,
+        &cmake_profile,
         "vstgui_uidescription",
     );
 
@@ -269,7 +305,10 @@ fn build_vstgui() {
     if editor.is_some() && vstgui.is_some() && uidesc.is_some() {
         println!("cargo:info=VSTGUI4 libraries already exist, skipping CMake build");
     } else {
-        println!("cargo:info=Building VSTGUI4 via CMake in {}", build_dir.display());
+        println!(
+            "cargo:info=Building VSTGUI4 via CMake in {}",
+            build_dir.display()
+        );
 
         // Where the editor static lib must land: <target>/<CMakeProfile>.
         // Passed explicitly so CMake does not guess from a relative path.
@@ -277,14 +316,14 @@ fn build_vstgui() {
 
         // Configure CMake
         let mut cmake_cmd = Command::new("cmake");
-        cmake_cmd
-            .current_dir(&manifest_dir)
-            .args([
-                "-B", build_dir.to_str().unwrap(),
-                "-S", manifest_dir.to_str().unwrap(),
-                "-DCMAKE_BUILD_TYPE=",
-                &format!("-DPERIODIC_EDITOR_OUTPUT_DIR={}", editor_out_dir.display()),
-            ]);
+        cmake_cmd.current_dir(&manifest_dir).args([
+            "-B",
+            build_dir.to_str().unwrap(),
+            "-S",
+            manifest_dir.to_str().unwrap(),
+            "-DCMAKE_BUILD_TYPE=",
+            &format!("-DPERIODIC_EDITOR_OUTPUT_DIR={}", editor_out_dir.display()),
+        ]);
 
         // Add VST3_SDK if found
         if let Some(sdk) = find_vst3_sdk() {
@@ -310,9 +349,14 @@ fn build_vstgui() {
         // lowercase "release" made MSBuild use it verbatim as a directory
         // segment ($(Configuration)=release), doubling the config subdir.
         let mut build_cmd = Command::new("cmake");
-        build_cmd
-            .current_dir(&manifest_dir)
-            .args(["--build", build_dir.to_str().unwrap(), "--config", &cmake_profile, "--target", "periodic_instruments_editor"]);
+        build_cmd.current_dir(&manifest_dir).args([
+            "--build",
+            build_dir.to_str().unwrap(),
+            "--config",
+            &cmake_profile,
+            "--target",
+            "periodic_instruments_editor",
+        ]);
 
         let build_status = build_cmd.status();
         if !build_status.map(|s| s.success()).unwrap_or(false) {
@@ -332,24 +376,26 @@ fn build_vstgui() {
     // Fail loudly here, pointing at the exact missing file(s), instead of
     // letting link.exe fail with LNK1181 against a bare library name.
     let mut missing: Vec<String> = Vec::new();
-    let mut emit_search = |lib: &Option<PathBuf>, stem: &str, candidates: &[PathBuf]| {
-        match lib {
-            Some(path) => {
-                if let Some(dir) = path.parent() {
-                    println!("cargo:rustc-link-search=native={}", dir.display());
-                }
-            }
-            None => {
-                let tried: Vec<String> = candidates
-                    .iter()
-                    .take(6)
-                    .map(|p| p.display().to_string())
-                    .collect();
-                missing.push(format!("{stem} (looked in: {})", tried.join(", ")));
+    let mut emit_search = |lib: &Option<PathBuf>, stem: &str, candidates: &[PathBuf]| match lib {
+        Some(path) => {
+            if let Some(dir) = path.parent() {
+                println!("cargo:rustc-link-search=native={}", dir.display());
             }
         }
+        None => {
+            let tried: Vec<String> = candidates
+                .iter()
+                .take(6)
+                .map(|p| p.display().to_string())
+                .collect();
+            missing.push(format!("{stem} (looked in: {})", tried.join(", ")));
+        }
     };
-    emit_search(&editor, "periodic_instruments_editor.lib", &editor_candidates);
+    emit_search(
+        &editor,
+        "periodic_instruments_editor.lib",
+        &editor_candidates,
+    );
     emit_search(&vstgui, "vstgui.lib", &vstgui_candidates);
     emit_search(&uidesc, "vstgui_uidescription.lib", &uidesc_candidates);
 
@@ -591,16 +637,17 @@ fn create_macos_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
 }
 
 /// Build CXX FFI bridge for VSTGUI callbacks
+#[allow(dead_code)]
 fn build_cxx_bridge() {
-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    
+    let _manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+
     println!("cargo:info=Building CXX FFI bridge for callbacks");
-    
+
     // Only build the cxx bridge for Rust callbacks - the C++ editor is built via CMake
     cxx_build::bridge("src/plugin/ffi.rs")
         .flag_if_supported("-std=c++17")
         .flag_if_supported("/std:c++17")
         .compile("periodic_instruments_vstgui_callbacks");
-    
+
     println!("cargo:info=CXX FFI bridge built successfully");
 }

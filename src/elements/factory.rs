@@ -75,10 +75,10 @@ pub fn get_element_category(atomic_number: u8) -> ElementCategory {
         // La-Lu (Lanthanides handled separately), Hf, Ta, W, Re, Os, Ir, Pt, Au, Hg
         // Ac-Lr (Actinides handled separately), Rf, Db, Sg, Bh, Hs, Mt, Ds, Rg, Cn, Nh, Fl, Mc, Lv, Ts, Og
         // For MVP: map known transition metals
-        21..=30 => ElementCategory::TransitionMetal,    // Sc-Zn
-        39..=48 => ElementCategory::TransitionMetal,    // Y-Cd
-        72..=80 => ElementCategory::TransitionMetal,    // Hf-Hg
-        104..=112 => ElementCategory::TransitionMetal,  // Rf-Cn (not in 1-94)
+        21..=30 => ElementCategory::TransitionMetal, // Sc-Zn
+        39..=48 => ElementCategory::TransitionMetal, // Y-Cd
+        72..=80 => ElementCategory::TransitionMetal, // Hf-Hg
+        104..=112 => ElementCategory::TransitionMetal, // Rf-Cn (not in 1-94)
         // Metalloids (B, Si, Ge, As, Sb, Te, Po) - check before PostTransitionMetal due to overlap (Sb=51, Po=84)
         5 | 14 | 32 | 33 | 51 | 52 | 84 => ElementCategory::Metalloid,
         // Post-transition metals (Al, Ga, In, Tl, Sn, Pb, Bi, Po, Nh, Fl, Mc, Lv)
@@ -113,13 +113,15 @@ pub fn block_category_to_group_category(block: BlockCategory) -> ElementCategory
         BlockCategory::SBlock => ElementCategory::AlkaliMetal, // Simplified: s-block includes alkali + alkaline earth
         BlockCategory::PBlock => ElementCategory::Nonmetal,    // Simplified
         BlockCategory::DBlock => ElementCategory::TransitionMetal,
-        BlockCategory::FBlock => ElementCategory::Lanthanide,  // Simplified
+        BlockCategory::FBlock => ElementCategory::Lanthanide, // Simplified
     }
 }
 
 /// Element Patch Factory — creates ElementPatch from ElementSpec + MacroKnobs
 pub mod patch_factory {
-    use super::super::mapping::{ElementPatch, MacroKnobs, MacroModRanges, default_macro_mod_ranges};
+    use super::super::mapping::{
+        default_macro_mod_ranges, ElementPatch, MacroKnobs, MacroModRanges,
+    };
     use super::super::spec::ElementSpec;
     use crate::core::oscillator::Waveform;
 
@@ -197,14 +199,13 @@ pub mod patch_factory {
         let en_map = super::super::mapping::map_electronegativity(spec.electronegativity);
         let react_map = super::super::mapping::map_reactivity(
             // Derive reactivity from category and properties
-            derive_reactivity(&category, spec.electronegativity, spec.is_radioactive)
+            derive_reactivity(&category, spec.electronegativity, spec.is_radioactive),
         );
-        let radio_map = super::super::mapping::map_radioactivity(
-            if spec.is_radioactive { 1.0 } else { 0.0 }
-        );
+        let radio_map =
+            super::super::mapping::map_radioactivity(if spec.is_radioactive { 1.0 } else { 0.0 });
         let mag_map = super::super::mapping::map_magnetism(
             // Derive magnetism from magnetic_moment
-            derive_magnetism(spec.magnetic_moment)
+            derive_magnetism(spec.magnetic_moment),
         );
         let color_map = super::super::mapping::map_emission_color(spec.emission_color);
         let valence_map = super::super::mapping::map_valence(spec.valence);
@@ -212,7 +213,8 @@ pub mod patch_factory {
         // Base parameters from category
         let base_cutoff = base_cutoff_for_category(&category);
         let base_resonance = base_resonance_for_category(&category);
-        let (base_attack, base_decay, base_sustain, base_release) = envelope_for_category(&category);
+        let (base_attack, base_decay, base_sustain, base_release) =
+            envelope_for_category(&category);
         let waveform = waveform_for_category(&category);
 
         // Apply property mappings to base parameters
@@ -261,7 +263,11 @@ pub mod patch_factory {
     }
 
     /// Derive reactivity value (0.0–1.0) from category and properties
-    fn derive_reactivity(category: &super::ElementCategory, electronegativity: f32, is_radioactive: bool) -> f32 {
+    fn derive_reactivity(
+        category: &super::ElementCategory,
+        electronegativity: f32,
+        is_radioactive: bool,
+    ) -> f32 {
         let base = match category {
             super::ElementCategory::AlkaliMetal => 0.8,
             super::ElementCategory::AlkalineEarthMetal => 0.3,
@@ -308,77 +314,113 @@ mod tests {
     #[test]
     fn test_get_element_category_all() {
         // Group 1: Alkali Metals
-        assert_eq!(get_element_category(1), ElementCategory::AlkaliMetal);   // H
-        assert_eq!(get_element_category(3), ElementCategory::AlkaliMetal);   // Li
-        assert_eq!(get_element_category(11), ElementCategory::AlkaliMetal);  // Na
-        assert_eq!(get_element_category(19), ElementCategory::AlkaliMetal);  // K
-        assert_eq!(get_element_category(37), ElementCategory::AlkaliMetal);  // Rb
-        assert_eq!(get_element_category(55), ElementCategory::AlkaliMetal);  // Cs
-        assert_eq!(get_element_category(87), ElementCategory::AlkaliMetal);  // Fr
+        assert_eq!(get_element_category(1), ElementCategory::AlkaliMetal); // H
+        assert_eq!(get_element_category(3), ElementCategory::AlkaliMetal); // Li
+        assert_eq!(get_element_category(11), ElementCategory::AlkaliMetal); // Na
+        assert_eq!(get_element_category(19), ElementCategory::AlkaliMetal); // K
+        assert_eq!(get_element_category(37), ElementCategory::AlkaliMetal); // Rb
+        assert_eq!(get_element_category(55), ElementCategory::AlkaliMetal); // Cs
+        assert_eq!(get_element_category(87), ElementCategory::AlkaliMetal); // Fr
 
         // Group 2: Alkaline Earth Metals
-        assert_eq!(get_element_category(4), ElementCategory::AlkalineEarthMetal);   // Be
-        assert_eq!(get_element_category(12), ElementCategory::AlkalineEarthMetal);  // Mg
-        assert_eq!(get_element_category(20), ElementCategory::AlkalineEarthMetal);  // Ca
-        assert_eq!(get_element_category(38), ElementCategory::AlkalineEarthMetal);  // Sr
-        assert_eq!(get_element_category(56), ElementCategory::AlkalineEarthMetal);  // Ba
-        assert_eq!(get_element_category(88), ElementCategory::AlkalineEarthMetal);  // Ra
+        assert_eq!(get_element_category(4), ElementCategory::AlkalineEarthMetal); // Be
+        assert_eq!(
+            get_element_category(12),
+            ElementCategory::AlkalineEarthMetal
+        ); // Mg
+        assert_eq!(
+            get_element_category(20),
+            ElementCategory::AlkalineEarthMetal
+        ); // Ca
+        assert_eq!(
+            get_element_category(38),
+            ElementCategory::AlkalineEarthMetal
+        ); // Sr
+        assert_eq!(
+            get_element_category(56),
+            ElementCategory::AlkalineEarthMetal
+        ); // Ba
+        assert_eq!(
+            get_element_category(88),
+            ElementCategory::AlkalineEarthMetal
+        ); // Ra
 
         // Transition Metals
-        assert_eq!(get_element_category(21), ElementCategory::TransitionMetal);  // Sc
-        assert_eq!(get_element_category(30), ElementCategory::TransitionMetal);  // Zn
-        assert_eq!(get_element_category(39), ElementCategory::TransitionMetal);  // Y
-        assert_eq!(get_element_category(48), ElementCategory::TransitionMetal);  // Cd
-        assert_eq!(get_element_category(72), ElementCategory::TransitionMetal);  // Hf
-        assert_eq!(get_element_category(80), ElementCategory::TransitionMetal);  // Hg
+        assert_eq!(get_element_category(21), ElementCategory::TransitionMetal); // Sc
+        assert_eq!(get_element_category(30), ElementCategory::TransitionMetal); // Zn
+        assert_eq!(get_element_category(39), ElementCategory::TransitionMetal); // Y
+        assert_eq!(get_element_category(48), ElementCategory::TransitionMetal); // Cd
+        assert_eq!(get_element_category(72), ElementCategory::TransitionMetal); // Hf
+        assert_eq!(get_element_category(80), ElementCategory::TransitionMetal); // Hg
 
         // Post-transition metals (excluding metalloids Sb=51, Po=84)
-        assert_eq!(get_element_category(13), ElementCategory::PostTransitionMetal);  // Al
-        assert_eq!(get_element_category(31), ElementCategory::PostTransitionMetal);  // Ga
-        assert_eq!(get_element_category(49), ElementCategory::PostTransitionMetal);  // In
-        assert_eq!(get_element_category(50), ElementCategory::PostTransitionMetal);  // Sn
-        assert_eq!(get_element_category(81), ElementCategory::PostTransitionMetal);  // Tl
-        assert_eq!(get_element_category(82), ElementCategory::PostTransitionMetal);  // Pb
-        assert_eq!(get_element_category(83), ElementCategory::PostTransitionMetal);  // Bi
+        assert_eq!(
+            get_element_category(13),
+            ElementCategory::PostTransitionMetal
+        ); // Al
+        assert_eq!(
+            get_element_category(31),
+            ElementCategory::PostTransitionMetal
+        ); // Ga
+        assert_eq!(
+            get_element_category(49),
+            ElementCategory::PostTransitionMetal
+        ); // In
+        assert_eq!(
+            get_element_category(50),
+            ElementCategory::PostTransitionMetal
+        ); // Sn
+        assert_eq!(
+            get_element_category(81),
+            ElementCategory::PostTransitionMetal
+        ); // Tl
+        assert_eq!(
+            get_element_category(82),
+            ElementCategory::PostTransitionMetal
+        ); // Pb
+        assert_eq!(
+            get_element_category(83),
+            ElementCategory::PostTransitionMetal
+        ); // Bi
 
         // Metalloids
-        assert_eq!(get_element_category(5), ElementCategory::Metalloid);   // B
-        assert_eq!(get_element_category(14), ElementCategory::Metalloid);  // Si
-        assert_eq!(get_element_category(32), ElementCategory::Metalloid);  // Ge
-        assert_eq!(get_element_category(33), ElementCategory::Metalloid);  // As
-        assert_eq!(get_element_category(51), ElementCategory::Metalloid);  // Sb
-        assert_eq!(get_element_category(52), ElementCategory::Metalloid);  // Te
-        assert_eq!(get_element_category(84), ElementCategory::Metalloid);  // Po
+        assert_eq!(get_element_category(5), ElementCategory::Metalloid); // B
+        assert_eq!(get_element_category(14), ElementCategory::Metalloid); // Si
+        assert_eq!(get_element_category(32), ElementCategory::Metalloid); // Ge
+        assert_eq!(get_element_category(33), ElementCategory::Metalloid); // As
+        assert_eq!(get_element_category(51), ElementCategory::Metalloid); // Sb
+        assert_eq!(get_element_category(52), ElementCategory::Metalloid); // Te
+        assert_eq!(get_element_category(84), ElementCategory::Metalloid); // Po
 
         // Nonmetals
-        assert_eq!(get_element_category(6), ElementCategory::Nonmetal);   // C
-        assert_eq!(get_element_category(7), ElementCategory::Nonmetal);   // N
-        assert_eq!(get_element_category(8), ElementCategory::Nonmetal);   // O
-        assert_eq!(get_element_category(15), ElementCategory::Nonmetal);  // P
-        assert_eq!(get_element_category(16), ElementCategory::Nonmetal);  // S
-        assert_eq!(get_element_category(34), ElementCategory::Nonmetal);  // Se
+        assert_eq!(get_element_category(6), ElementCategory::Nonmetal); // C
+        assert_eq!(get_element_category(7), ElementCategory::Nonmetal); // N
+        assert_eq!(get_element_category(8), ElementCategory::Nonmetal); // O
+        assert_eq!(get_element_category(15), ElementCategory::Nonmetal); // P
+        assert_eq!(get_element_category(16), ElementCategory::Nonmetal); // S
+        assert_eq!(get_element_category(34), ElementCategory::Nonmetal); // Se
 
         // Halogens
-        assert_eq!(get_element_category(9), ElementCategory::Halogen);   // F
-        assert_eq!(get_element_category(17), ElementCategory::Halogen);  // Cl
-        assert_eq!(get_element_category(35), ElementCategory::Halogen);  // Br
-        assert_eq!(get_element_category(53), ElementCategory::Halogen);  // I
-        assert_eq!(get_element_category(85), ElementCategory::Halogen);  // At
+        assert_eq!(get_element_category(9), ElementCategory::Halogen); // F
+        assert_eq!(get_element_category(17), ElementCategory::Halogen); // Cl
+        assert_eq!(get_element_category(35), ElementCategory::Halogen); // Br
+        assert_eq!(get_element_category(53), ElementCategory::Halogen); // I
+        assert_eq!(get_element_category(85), ElementCategory::Halogen); // At
 
         // Noble Gases
-        assert_eq!(get_element_category(2), ElementCategory::NobleGas);   // He
-        assert_eq!(get_element_category(10), ElementCategory::NobleGas);  // Ne
-        assert_eq!(get_element_category(18), ElementCategory::NobleGas);  // Ar
-        assert_eq!(get_element_category(36), ElementCategory::NobleGas);  // Kr
-        assert_eq!(get_element_category(54), ElementCategory::NobleGas);  // Xe
-        assert_eq!(get_element_category(86), ElementCategory::NobleGas);  // Rn
+        assert_eq!(get_element_category(2), ElementCategory::NobleGas); // He
+        assert_eq!(get_element_category(10), ElementCategory::NobleGas); // Ne
+        assert_eq!(get_element_category(18), ElementCategory::NobleGas); // Ar
+        assert_eq!(get_element_category(36), ElementCategory::NobleGas); // Kr
+        assert_eq!(get_element_category(54), ElementCategory::NobleGas); // Xe
+        assert_eq!(get_element_category(86), ElementCategory::NobleGas); // Rn
 
         // Lanthanides
-        assert_eq!(get_element_category(57), ElementCategory::Lanthanide);  // La
-        assert_eq!(get_element_category(71), ElementCategory::Lanthanide);  // Lu
+        assert_eq!(get_element_category(57), ElementCategory::Lanthanide); // La
+        assert_eq!(get_element_category(71), ElementCategory::Lanthanide); // Lu
 
         // Actinides
-        assert_eq!(get_element_category(89), ElementCategory::Actinide);  // Ac
-        assert_eq!(get_element_category(94), ElementCategory::Actinide);  // Pu
+        assert_eq!(get_element_category(89), ElementCategory::Actinide); // Ac
+        assert_eq!(get_element_category(94), ElementCategory::Actinide); // Pu
     }
 }

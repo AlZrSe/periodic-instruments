@@ -3,17 +3,17 @@
 //! This module replaces the Win32 fallback editor with a proper VSTGUI4-based
 //! editor that works on Windows, macOS, and Linux.
 
-use crate::plugin::parameters::PeriodicInstrumentsParams;
-use crate::plugin::parameters::ParameterValues;
-use crate::plugin::processor::ParamEvent;
 use crate::plugin::ffi;
+use crate::plugin::parameters::ParameterValues;
+use crate::plugin::parameters::PeriodicInstrumentsParams;
+use crate::plugin::processor::ParamEvent;
 use crate::ui::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
+use crossbeam_channel::Sender;
 use nice_plug::context::gui::GuiContext;
 use nice_plug::editor::{EditorHandle, HostMethods, SpawnedEditor};
 use nice_plug::prelude::*;
 use raw_window_handle::{HasRawWindowHandle, RawWindowHandle};
 use std::sync::Arc;
-use crossbeam_channel::Sender;
 
 /// Handle to the spawned VSTGUI editor window
 pub struct VstguiEditorHandle;
@@ -112,7 +112,7 @@ impl VstguiEditor {
     ) -> Self {
         // Initialize the FFI bridge with Rust callbacks
         ffi::init_vstgui_editor(params.clone(), param_values.clone(), param_sender.clone());
-        Self { 
+        Self {
             params,
             param_values,
             param_sender,
@@ -131,11 +131,14 @@ impl Editor for VstguiEditor {
         _gui_context: GuiContext,
         _host: Option<HostMethods>,
     ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
-        eprintln!("[rust-editor] spawn: begin (parent provided: {})", parent.is_some());
-        
+        eprintln!(
+            "[rust-editor] spawn: begin (parent provided: {})",
+            parent.is_some()
+        );
+
         let (width, height) = (DEFAULT_WIDTH as i32, DEFAULT_HEIGHT as i32);
         let scale_factor = 1.0; // Will be updated by host
-        
+
         // Extract raw window handle from ParentWindowHandle
         // ParentWindowHandle implements HasRawWindowHandle via nice-plug
         let parent_ptr: *mut std::ffi::c_void = match parent {
@@ -162,9 +165,12 @@ impl Editor for VstguiEditor {
                 std::ptr::null_mut()
             }
         };
-        
+
         let editor_handle = if !parent_ptr.is_null() {
-            eprintln!("[rust-editor] spawn: calling periodic_instruments_editor_create(hwnd={:?})", parent_ptr);
+            eprintln!(
+                "[rust-editor] spawn: calling periodic_instruments_editor_create(hwnd={:?})",
+                parent_ptr
+            );
             unsafe {
                 ffi::periodic_instruments_editor_create(parent_ptr, width, height, scale_factor)
             }
@@ -173,13 +179,15 @@ impl Editor for VstguiEditor {
             0
         };
         eprintln!("[rust-editor] spawn: editor_handle = {}", editor_handle);
-        
+
         if editor_handle == 0 {
-            return Err(Box::new(VstguiEditorError("Failed to create VSTGUI editor".to_string())));
+            return Err(Box::new(VstguiEditorError(
+                "Failed to create VSTGUI editor".to_string(),
+            )));
         }
-        
+
         let window = VstguiEditorWindow::new(editor_handle);
-        
+
         Ok(SpawnedEditor {
             handle: VstguiEditorHandle,
             window,
