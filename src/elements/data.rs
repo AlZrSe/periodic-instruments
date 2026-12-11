@@ -19,17 +19,28 @@ pub const HYDROGEN: ElementSpec = ElementSpec {
     period: 1,
     block: 's',
     state_at_stp: PhysicalState::Gas,
+    // CIAAW 2023 standard atomic weight [1.00784, 1.00811]
     atomic_mass: 1.008,
+    // Pauling electronegativity
     electronegativity: 2.20,
+    // NIST ASD first ionization energy 13.5984 eV
     ionization_energy: 13.598,
+    // CRC Handbook: 0.08988 g/L at STP (g/L for gases per CRC convention)
     density: 0.0899,
+    // CRC Handbook: 13.99 K
     melting_point: 13.99,
+    // CRC Handbook: 20.271 K
     boiling_point: 20.27,
+    // Common valence
     valence: 1,
+    // Diamagnetic, no permanent magnetic moment
     magnetic_moment: 0.0,
+    // NIST ASD: strongest emission lines in violet (Balmer series)
     emission_color: EmissionColor::Violet,
+    // Stable isotopes exist (protium, deuterium)
     is_radioactive: false,
     half_life: f64::NAN,
+    // Only Hydrogen has dual alkali/halogen mode
     dual_mode: true,
     sound_description: "Airy high sine pad with sparse harmonics (alkali-like openness) and a bright, reactive halogen-like edge",
     signature_fx: "Shimmer reverb, high-pass",
@@ -2781,6 +2792,7 @@ pub const fn build_registry() -> [Option<&'static ElementSpec>; 95] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::elements::ElementRegistry;
 
     #[test]
     fn test_all_elements_count() {
@@ -2806,6 +2818,69 @@ mod tests {
     fn test_hydrogen_dual_mode() {
         const _: () = assert!(HYDROGEN.dual_mode);
         assert_eq!(HYDROGEN.atomic_number, 1);
+    }
+
+    /// Per-element regression test for Hydrogen (Z=1) — Task 028
+    /// Verifies all ElementSpec fields against authoritative references.
+    /// Sources: CIAAW (atomic_mass), Pauling (electronegativity), NIST ASD (ionization_energy, emission_color),
+    /// CRC Handbook (density, melting_point, boiling_point), NUBASE2020 (is_radioactive, half_life).
+    #[test]
+    fn element_h_spec_is_verified() {
+        // Identity and placement (AC-028-001)
+        assert_eq!(HYDROGEN.atomic_number, 1);
+        assert_eq!(HYDROGEN.symbol, "H");
+        assert_eq!(HYDROGEN.name, "Hydrogen");
+        assert_eq!(HYDROGEN.category, ElementCategory::SBlock);
+        assert_eq!(HYDROGEN.group, 1);
+        assert_eq!(HYDROGEN.period, 1);
+        assert_eq!(HYDROGEN.block, 's');
+
+        // Physical and chemical properties (AC-028-002)
+        assert_eq!(HYDROGEN.state_at_stp, PhysicalState::Gas);
+        // CIAAW standard atomic weight [1.00784, 1.00811]
+        assert!((HYDROGEN.atomic_mass - 1.008).abs() < 0.005);
+        // Pauling electronegativity
+        assert!((HYDROGEN.electronegativity - 2.20).abs() < 0.01);
+        // NIST ASD first ionization energy 13.5984 eV
+        assert!((HYDROGEN.ionization_energy - 13.598).abs() < 0.01);
+        // CRC Handbook: 0.08988 g/L at STP
+        assert!((HYDROGEN.density - 0.0899).abs() < 0.0001);
+        // CRC Handbook: 13.99 K
+        assert!((HYDROGEN.melting_point - 13.99).abs() < 1.0);
+        // CRC Handbook: 20.271 K
+        assert!((HYDROGEN.boiling_point - 20.27).abs() < 1.0);
+        assert_eq!(HYDROGEN.valence, 1);
+        // Diamagnetic
+        assert_eq!(HYDROGEN.magnetic_moment, 0.0);
+        // NIST ASD: strongest emission lines in violet (Balmer series)
+        assert_eq!(HYDROGEN.emission_color, EmissionColor::Violet);
+
+        // State, radioactivity and dual mode (AC-028-003)
+        assert!(!HYDROGEN.is_radioactive); // Stable isotopes exist
+        assert!(HYDROGEN.half_life.is_nan()); // Stable
+        assert!(HYDROGEN.dual_mode); // Only Hydrogen
+
+        // Sound-design fields (AC-028-004) — exact match with docs/elements.md
+        assert_eq!(
+            HYDROGEN.sound_description,
+            "Airy high sine pad with sparse harmonics (alkali-like openness) and a bright, reactive halogen-like edge"
+        );
+        assert_eq!(HYDROGEN.signature_fx, "Shimmer reverb, high-pass");
+        assert_eq!(
+            HYDROGEN.human_feel,
+            "Ethereal top-end layers, ambient beds, sharp transient accents (dual mode)"
+        );
+        assert_eq!(
+            HYDROGEN.orchestral_color,
+            "Piccolo harmonics, flutter-tongue, high register"
+        );
+
+        // Registry integration (AC-028-005)
+        let registry = build_registry();
+        assert_eq!(registry[1].unwrap().atomic_number, 1);
+        assert_eq!(registry[1].unwrap().symbol, "H");
+        assert!(ElementRegistry::by_symbol("H").is_some());
+        assert!(HYDROGEN.validate().is_ok());
     }
 
     #[test]

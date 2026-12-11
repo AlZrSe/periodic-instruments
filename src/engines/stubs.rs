@@ -3,8 +3,8 @@
 //! These engines return silence but are fully selectable and tested.
 //! They implement VoiceEngine trait for architectural completeness.
 
-use crate::core::engine::{EngineKind, VoiceEngine, PatchError};
 use crate::core::element_config::VoiceParams;
+use crate::core::engine::{EngineKind, PatchError, VoiceEngine};
 use crate::core::patch::Patch;
 
 /// Wavetable synthesis engine (stub).
@@ -18,7 +18,10 @@ impl WavetableEngine {
     pub fn new(sample_rate: f32) -> Self {
         #[cfg(debug_assertions)]
         eprintln!("[stub] WavetableEngine created at {} Hz", sample_rate);
-        Self { sample_rate, active: false }
+        Self {
+            sample_rate,
+            active: false,
+        }
     }
 }
 
@@ -64,7 +67,10 @@ impl GranularEngine {
     pub fn new(sample_rate: f32) -> Self {
         #[cfg(debug_assertions)]
         eprintln!("[stub] GranularEngine created at {} Hz", sample_rate);
-        Self { sample_rate, active: false }
+        Self {
+            sample_rate,
+            active: false,
+        }
     }
 }
 
@@ -108,8 +114,14 @@ pub struct PhysicalModelingEngine {
 impl PhysicalModelingEngine {
     pub fn new(sample_rate: f32) -> Self {
         #[cfg(debug_assertions)]
-        eprintln!("[stub] PhysicalModelingEngine created at {} Hz", sample_rate);
-        Self { sample_rate, active: false }
+        eprintln!(
+            "[stub] PhysicalModelingEngine created at {} Hz",
+            sample_rate
+        );
+        Self {
+            sample_rate,
+            active: false,
+        }
     }
 }
 

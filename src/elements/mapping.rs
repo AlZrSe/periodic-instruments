@@ -122,8 +122,8 @@ pub fn map_atomic_mass(mass: f32) -> MassMapping {
     // Normalized mass position: 0.0 (lightest) to 1.0 (heaviest in our range)
     // Using log scale since mass spans ~1 to ~244
     let log_mass = mass.log10();
-    let log_min = 1.008_f32.log10();      // Hydrogen
-    let log_max = 244.0_f32.log10();      // Plutonium
+    let log_min = 1.008_f32.log10(); // Hydrogen
+    let log_max = 244.0_f32.log10(); // Plutonium
     let norm = ((log_mass - log_min) / (log_max - log_min)).clamp(0.0, 1.0);
 
     // Decay multiplier: heavier = longer decay (1.0 to ~10.0)
@@ -642,11 +642,11 @@ mod tests {
         let green = map_emission_color(EmissionColor::Green);
         let blue = map_emission_color(EmissionColor::Blue);
 
-        assert!(red.formant_shift_hz < 0.0);  // Low-mid
+        assert!(red.formant_shift_hz < 0.0); // Low-mid
         assert!(green.formant_shift_hz > 0.0); // Upper-mid
         assert!(blue.formant_shift_hz > green.formant_shift_hz); // High
 
-        assert!(red.spectral_tilt > 0.0);   // Darker
+        assert!(red.spectral_tilt > 0.0); // Darker
         assert!(green.spectral_tilt < 0.0); // Brighter
     }
 

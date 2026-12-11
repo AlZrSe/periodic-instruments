@@ -39,7 +39,11 @@ fn main() -> anyhow::Result<()> {
 
     println!("[diag] loading plugin from {}", path);
     let mut plugin = simple::load_plugin(&path)?;
-    println!("[diag] loaded: {} by {}", plugin.info().name, plugin.info().vendor);
+    println!(
+        "[diag] loaded: {} by {}",
+        plugin.info().name,
+        plugin.info().vendor
+    );
 
     let params = plugin.get_parameters()?;
     println!("[diag] {} parameters", params.len());

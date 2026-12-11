@@ -3,10 +3,10 @@
 //! This module defines the Rust callback interface that C++ code can call.
 //! The C++ editor lifecycle functions are declared as extern "C" and called directly.
 
-use crate::plugin::parameters::{PeriodicInstrumentsParams, ParameterValues, ParameterId};
+use crate::plugin::parameters::{ParameterId, ParameterValues, PeriodicInstrumentsParams};
 use crate::plugin::processor::ParamEvent;
-use std::sync::{Arc, Mutex};
 use crossbeam_channel::Sender;
+use std::sync::{Arc, Mutex};
 
 // Trait for the plugin to implement
 trait RustCallbacks: Send + Sync {
@@ -28,7 +28,8 @@ struct VstguiCallbacks {
 impl RustCallbacks for VstguiCallbacks {
     fn on_parameter_change(&self, param_id: i32, normalized_value: f32) {
         if let Some(param) = ParameterId::from_index(param_id as usize) {
-            self.param_values.set_parameter(param.index(), normalized_value);
+            self.param_values
+                .set_parameter(param.index(), normalized_value);
             let _ = self.param_sender.send(ParamEvent::ParameterChanged {
                 index: param_id as usize,
                 value: normalized_value,
@@ -62,13 +63,28 @@ impl RustCallbacks for VstguiCallbacks {
             match param {
                 ParameterId::MasterGain => {
                     // Convert linear gain (0.0-2.0) to normalized (0.0-1.0)
-                    self.param_values.master_gain.load(std::sync::atomic::Ordering::Relaxed) / 2.0
+                    self.param_values
+                        .master_gain
+                        .load(std::sync::atomic::Ordering::Relaxed)
+                        / 2.0
                 }
                 ParameterId::ElementSelector => self.param_values.element_selector_normalized(),
-                ParameterId::Mass => self.param_values.mass.load(std::sync::atomic::Ordering::Relaxed),
-                ParameterId::Reactivity => self.param_values.reactivity.load(std::sync::atomic::Ordering::Relaxed),
-                ParameterId::State => self.param_values.state.load(std::sync::atomic::Ordering::Relaxed),
-                ParameterId::Radiance => self.param_values.radiance.load(std::sync::atomic::Ordering::Relaxed),
+                ParameterId::Mass => self
+                    .param_values
+                    .mass
+                    .load(std::sync::atomic::Ordering::Relaxed),
+                ParameterId::Reactivity => self
+                    .param_values
+                    .reactivity
+                    .load(std::sync::atomic::Ordering::Relaxed),
+                ParameterId::State => self
+                    .param_values
+                    .state
+                    .load(std::sync::atomic::Ordering::Relaxed),
+                ParameterId::Radiance => self
+                    .param_values
+                    .radiance
+                    .load(std::sync::atomic::Ordering::Relaxed),
             }
         } else {
             0.0
@@ -159,26 +175,26 @@ extern "C" {
         parent_window: *mut std::ffi::c_void,
         width: i32,
         height: i32,
-        scale_factor: f64
+        scale_factor: f64,
     ) -> usize;
-    
+
     pub fn periodic_instruments_editor_destroy(handle: usize);
-    
+
     // Parameter sync
     pub fn periodic_instruments_editor_set_parameter(
         handle: usize,
         param_id: i32,
-        normalized_value: f32
+        normalized_value: f32,
     );
-    
+
     // Screen management
     pub fn periodic_instruments_editor_get_screen(handle: usize) -> i32;
     pub fn periodic_instruments_editor_set_screen(handle: usize, screen_id: i32);
-    
+
     // Element selection
     pub fn periodic_instruments_editor_get_selected_element(handle: usize) -> u8;
     pub fn periodic_instruments_editor_set_selected_element(handle: usize, atomic_number: u8);
-    
+
     // Scale factor
     pub fn periodic_instruments_editor_set_scale_factor(handle: usize, factor: f64);
 }

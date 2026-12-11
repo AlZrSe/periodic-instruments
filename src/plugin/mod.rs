@@ -15,14 +15,14 @@ pub mod processor;
 pub use processor::PeriodicInstrumentsProcessor;
 
 use crate::core::voice_manager::MidiEvent;
-use crate::ui::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
 use crate::plugin::editor_vstgui::VstguiEditor;
+use crate::ui::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
+use crossbeam_channel::Sender;
 use nice_plug::context::gui::GuiContext;
 use nice_plug::editor::dpi::PhysicalSize;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
 use std::sync::Arc;
-use crossbeam_channel::Sender;
 
 /// Plugin metadata constants
 pub const PLUGIN_NAME: &str = "Periodic Instruments";
@@ -60,7 +60,7 @@ impl PeriodicInstrumentsPlugin {
         let params = Arc::new(crate::plugin::parameters::PeriodicInstrumentsParams::default());
         let param_values = crate::plugin::parameters::ParameterValues::new();
         let (param_sender, _param_receiver) = crossbeam_channel::bounded(32);
-        
+
         Self {
             params,
             param_values,

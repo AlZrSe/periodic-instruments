@@ -12,9 +12,16 @@ pub mod spec;
 pub mod state;
 
 pub use category::ElementCategory;
-pub use factory::{ElementSynthesisType, ElementDefinition, ElementCategory as GroupCategory, get_element, get_element_category};
+pub use factory::{
+    get_element, get_element_category, ElementCategory as GroupCategory, ElementDefinition,
+    ElementSynthesisType,
+};
 pub use magnetism::{EmissionColor, MagnetismType};
-pub use mapping::{ElementPatch, MacroKnobs, MacroModRanges, default_macro_mod_ranges, map_atomic_mass, map_electronegativity, map_reactivity, map_radioactivity, map_magnetism, map_emission_color, map_valence};
+pub use mapping::{
+    default_macro_mod_ranges, map_atomic_mass, map_electronegativity, map_emission_color,
+    map_magnetism, map_radioactivity, map_reactivity, map_valence, ElementPatch, MacroKnobs,
+    MacroModRanges,
+};
 pub use registry::ElementRegistry;
 pub use spec::ElementSpec;
 pub use state::PhysicalState;

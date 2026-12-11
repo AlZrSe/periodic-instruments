@@ -12,7 +12,7 @@
 
 use crate::core::element_config::{MacroKnobs, VoiceParams};
 use crate::core::voice_manager::{MidiEvent, VoiceManager};
-use crate::elements::{ElementRegistry, factory::create_patch};
+use crate::elements::{factory::create_patch, ElementRegistry};
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 use nice_plug::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -450,7 +450,8 @@ impl PeriodicInstrumentsProcessor {
         let element = self.current_element();
 
         // Get element spec and create patch
-        let spec = ElementRegistry::get(element).unwrap_or_else(|| ElementRegistry::get(1).unwrap());
+        let spec =
+            ElementRegistry::get(element).unwrap_or_else(|| ElementRegistry::get(1).unwrap());
         let patch = create_patch(spec, MacroKnobs::DEFAULT);
 
         // Create VoiceParams for this block using the patch
