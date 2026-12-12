@@ -42,6 +42,18 @@ impl EngineKind {
             EngineKind::PhysicalModeling => "Physical Modeling",
         }
     }
+
+    /// Convert from u8 representation (for deserialization)
+    pub fn from_repr(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(EngineKind::Subtractive),
+            1 => Some(EngineKind::FM),
+            2 => Some(EngineKind::Wavetable),
+            3 => Some(EngineKind::Granular),
+            4 => Some(EngineKind::PhysicalModeling),
+            _ => None,
+        }
+    }
 }
 
 /// Trait implemented by all synthesis engines.

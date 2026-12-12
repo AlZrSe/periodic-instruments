@@ -1,0 +1,76 @@
+{
+  "preset_version": 1,
+  "element_atomic_number": 80,
+  "hydrogen_dual_mode": false,
+  "macro_knobs": {
+    "mass": 0.5,
+    "reactivity": 0.5,
+    "state": 0.5,
+    "radiance": 0.5
+  },
+  "engine_kind": 0,
+  "element_patch": {
+    "oscillator": {
+      "waveform": 1,
+      "pitch_offset_semitones": -9.822605,
+      "harmonic_count": 4,
+      "layer_count": 2,
+      "sub_gain": 0.48215538
+    },
+    "filter": {
+      "base_cutoff": 3000.0,
+      "base_resonance": 1.2,
+      "formant_shift_hz": 1000.0,
+      "spectral_tilt": -0.5,
+      "brightness": 0.5
+    },
+    "envelope": {
+      "base_attack": 0.005423729,
+      "base_decay": 4.8393984,
+      "base_sustain": 0.3,
+      "base_release": 9.678797,
+      "speed_mult": 1.4749999,
+      "decay_release_mult": 9.678797
+    },
+    "fx_chain": {
+      "chain_type": "Phaser, flanger",
+      "granular_amount": 0.0,
+      "lfo_rate_hz": 0.1,
+      "pitch_instability_cents": 0.0,
+      "resonance_boost": 1.0,
+      "glide_time_ms": 0.0,
+      "harmonic_pull": 0.0
+    },
+    "macro_mod": {
+      "mass": {
+        "decay_mult": 1.0,
+        "sub_gain": 0.5,
+        "cutoff_weight": 0.3,
+        "resonance_boost": 1.0
+      },
+      "reactivity": {
+        "attack_speed": 2.0,
+        "cutoff_brightness": 1.0,
+        "mod_probability": 0.8
+      },
+      "state": {
+        "sustain_level": 0.25,
+        "envelope_curvature": 1.0,
+        "decay_shape": 1.0
+      },
+      "radiance": {
+        "cutoff_shift_octaves": 2.0,
+        "spectral_tilt": 1.0,
+        "harmonic_boost": 1.0
+      }
+    }
+  },
+  "subtractive": null,
+  "fm": null,
+  "granular": null,
+  "wavetable": null,
+  "physical_modeling": null,
+  "name": "Mercury Default",
+  "author": "Periodic Instruments",
+  "version": 1
+}
