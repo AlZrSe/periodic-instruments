@@ -1,0 +1,103 @@
+name: Performance Benchmarks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['perf-baseline-*']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  bench:
+    name: Benchmarks (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Needed for baseline comparison
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: "cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}"
+
+      - name: Run Benchmarks
+        id: bench
+        run: |
+          cargo bench --bench voice_manager -- --output-format json > criterion_results.json
+
+      - name: Download Baseline Artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: perf-baseline-latest
+          path: baseline/
+        continue-on-error: true
+
+      - name: Compare Against Baseline
+        if: github.event_name == 'pull_request' && hashFiles('baseline/baseline_results.json') != ''
+        run: |
+          python scripts/compare_benchmarks.py \
+            --current criterion_results.json \
+            --baseline baseline/baseline_results.json \
+            --threshold 0.10 \
+            --noise-floor 0.03
+
+      - name: Upload Benchmark Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: criterion-results-${{ github.run_id }}
+          path: |
+            criterion_results.json
+            target/criterion/**/report/*
+          retention-days: 30
+
+      - name: Upload Baseline on Tag Push
+        if: startsWith(github.ref, 'refs/tags/perf-baseline-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-baseline-latest
+          path: criterion_results.json
+          retention-days: 365
+
+  # Quality gates (run in parallel with bench)
+  quality-gates:
+    name: Quality Gates
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: "cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}"
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --all
+
+      - name: Verify bench compilation
+        run: cargo bench --no-run
