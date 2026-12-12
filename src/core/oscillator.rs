@@ -10,11 +10,23 @@ use core::f32::consts::TAU;
 pub enum Waveform {
     /// Sine wave (pure tone)
     #[default]
-    Sine,
+    Sine = 0,
     /// Band-limited sawtooth wave
-    Saw,
+    Saw = 1,
     /// Band-limited square wave (50% duty cycle)
-    Square,
+    Square = 2,
+}
+
+impl Waveform {
+    /// Convert from u8 representation (for deserialization)
+    pub fn from_repr(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Waveform::Sine),
+            1 => Some(Waveform::Saw),
+            2 => Some(Waveform::Square),
+            _ => None,
+        }
+    }
 }
 
 /// Band-limited oscillator with 64-bit phase accumulator

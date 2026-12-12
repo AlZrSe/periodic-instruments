@@ -35,6 +35,12 @@ pub enum PeriodicTableMessage {
     FocusChanged(u8),
     TooltipDismissed,
     ParameterSync(u8),
+    /// Request to save current state as a preset
+    SavePresetRequested,
+    /// Request to load a preset (with optional element number for factory preset)
+    LoadPresetRequested(Option<u8>),
+    /// Preset loaded successfully - update UI
+    PresetLoaded(u8),
 }
 
 /// Periodic table view state
@@ -121,6 +127,26 @@ impl PeriodicTableView {
             }
             PeriodicTableMessage::ParameterSync(z) => {
                 self.sync_from_parameter(z);
+            }
+            PeriodicTableMessage::SavePresetRequested => {
+                // Signal that preset save was requested
+                // Actual save is handled by the plugin processor via parameter system
+                self.needs_parameter_sync = true;
+            }
+            PeriodicTableMessage::LoadPresetRequested(element_opt) => {
+                if let Some(z) = element_opt {
+                    // Load factory preset for specific element
+                    self.current_element = z.clamp(1, 94);
+                    self.focused_element = self.current_element;
+                    self.keyboard_state.set_focus(self.current_element);
+                    self.needs_parameter_sync = true;
+                }
+                // For user presets, would need file dialog integration
+            }
+            PeriodicTableMessage::PresetLoaded(z) => {
+                self.current_element = z.clamp(1, 94);
+                self.focused_element = self.current_element;
+                self.keyboard_state.set_focus(self.current_element);
             }
         }
     }
