@@ -8,6 +8,7 @@ use crate::elements::mapping::{
     ElementPatch, EnvelopePatch, FilterPatch, FxChainPatch, MacroModRanges, MacroKnobs,
     MassModDepths, OscillatorPatch, RadianceModDepths, ReactivityModDepths, StateModDepths,
 };
+use crate::plugin::parameters::MidiCCBinding;
 use serde::{Deserialize, Serialize};
 
 /// Patch data for subtractive engine.
@@ -191,6 +192,9 @@ pub struct Patch {
     pub wavetable: Option<WavetablePatch>,
     /// Physical Modeling engine parameters
     pub physical_modeling: Option<PhysicalModelingPatch>,
+    /// MIDI Learn CC bindings
+    #[serde(default)]
+    pub midi_learn_bindings: Vec<MidiCCBinding>,
     /// Global patch metadata
     pub name: String,
     pub author: String,
@@ -271,13 +275,14 @@ impl Patch {
         }
     }
 
-    /// Create patch from current plugin state (element, macros, element_patch)
+    /// Create patch from current plugin state (element, macros, element_patch, midi learn bindings)
     pub fn from_state(
         element_atomic_number: u8,
         hydrogen_dual_mode: bool,
         macro_knobs: &MacroKnobs,
         engine_kind: EngineKind,
         element_patch: &ElementPatch,
+        midi_learn_bindings: Vec<MidiCCBinding>,
     ) -> Self {
         Self {
             preset_version: 1,
@@ -286,6 +291,7 @@ impl Patch {
             macro_knobs: SerializableMacroKnobs::from_macro_knobs(macro_knobs),
             engine_kind: Some(engine_kind as u8),
             element_patch: Some(element_patch.into()),
+            midi_learn_bindings,
             name: "Current State".to_string(),
             author: "".to_string(),
             version: 1,
@@ -579,7 +585,7 @@ mod tests {
     fn test_patch_from_state() {
         let macro_knobs = MacroKnobs::new(0.3, 0.7, 0.2, 0.8);
         let element_patch = ElementPatch::default(); // Uses Default impl
-        let patch = Patch::from_state(79, false, &macro_knobs, EngineKind::Subtractive, &element_patch);
+        let patch = Patch::from_state(79, false, &macro_knobs, EngineKind::Subtractive, &element_patch, Vec::new());
         
         assert_eq!(patch.element_atomic_number, 79);
         assert_eq!(patch.macro_knobs.mass, 0.3);
@@ -587,13 +593,14 @@ mod tests {
         assert_eq!(patch.macro_knobs.state, 0.2);
         assert_eq!(patch.macro_knobs.radiance, 0.8);
         assert!(patch.element_patch.is_some());
+        assert!(patch.midi_learn_bindings.is_empty());
     }
 
     #[test]
     fn test_patch_json_roundtrip() {
         let macro_knobs = MacroKnobs::new(0.3, 0.7, 0.2, 0.8);
         let element_patch = ElementPatch::default();
-        let patch = Patch::from_state(26, false, &macro_knobs, EngineKind::Subtractive, &element_patch);
+        let patch = Patch::from_state(26, false, &macro_knobs, EngineKind::Subtractive, &element_patch, Vec::new());
         
         let json = patch.to_json().unwrap();
         let restored = Patch::from_json(&json).unwrap();
@@ -602,13 +609,14 @@ mod tests {
         assert_eq!(patch.macro_knobs, restored.macro_knobs);
         assert_eq!(patch.engine_kind, restored.engine_kind);
         assert_eq!(patch.name, restored.name);
+        assert_eq!(patch.midi_learn_bindings, restored.midi_learn_bindings);
     }
 
     #[test]
     fn test_patch_vst3_bytes_roundtrip() {
         let macro_knobs = MacroKnobs::new(0.3, 0.7, 0.2, 0.8);
         let element_patch = ElementPatch::default();
-        let patch = Patch::from_state(6, false, &macro_knobs, EngineKind::Subtractive, &element_patch);
+        let patch = Patch::from_state(6, false, &macro_knobs, EngineKind::Subtractive, &element_patch, Vec::new());
         
         let bytes = patch.to_vst3_bytes().unwrap();
         let restored = Patch::from_vst3_bytes(&bytes).unwrap();
@@ -616,6 +624,7 @@ mod tests {
         assert_eq!(patch.element_atomic_number, restored.element_atomic_number);
         assert_eq!(patch.macro_knobs, restored.macro_knobs);
         assert_eq!(patch.engine_kind, restored.engine_kind);
+        assert_eq!(patch.midi_learn_bindings, restored.midi_learn_bindings);
     }
 
     #[test]

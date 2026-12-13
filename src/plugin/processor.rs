@@ -14,6 +14,7 @@ use crate::core::element_config::{MacroKnobs, VoiceParams};
 use crate::core::patch::Patch;
 use crate::core::voice_manager::{MidiEvent, VoiceManager};
 use crate::elements::{factory::create_patch, ElementRegistry};
+use crate::plugin::parameters::{MidiCCBinding, MidiLearnBindings, MidiLearnState, scale_cc_to_normalized, scale_normalized_to_param, quantize_element_selector};
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 use nice_plug::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -92,6 +93,15 @@ pub struct PeriodicInstrumentsProcessor {
     current_element: u8,
     /// Previous parameter values for change detection
     prev_params: PreviousParamValues,
+    /// MIDI Learn bindings (snapshot for audio thread)
+    midi_learn_bindings: MidiLearnBindings,
+    /// MIDI Learn mode state
+    midi_learn_state: MidiLearnState,
+    /// Pending CC values for bound parameters (updated by audio thread, read by smoothers)
+    /// Array of 6 parameters, each stores the CC-normalized target value (0.0-1.0)
+    cc_param_targets: [f32; 6],
+    /// Flags indicating which parameters have active CC control
+    cc_param_active: [bool; 6],
 }
 
 impl PeriodicInstrumentsProcessor {
@@ -122,6 +132,10 @@ impl PeriodicInstrumentsProcessor {
             param_receiver,
             current_element: 1, // Hydrogen default
             prev_params: PreviousParamValues::new(),
+            midi_learn_bindings: MidiLearnBindings::new(),
+            midi_learn_state: MidiLearnState::default(),
+            cc_param_targets: [0.0; 6],
+            cc_param_active: [false; 6],
         };
 
         // Initialize smoothers with default values and 10ms time constant
@@ -426,9 +440,169 @@ impl PeriodicInstrumentsProcessor {
     /// Call at the start of each process block
     pub fn process_midi_events(&mut self) {
         if self.midi_event_count > 0 {
-            let events = &self.midi_events[..self.midi_event_count];
-            self.voice_manager.handle_midi_events(events);
+            // Copy events to avoid borrow checker issues
+            let events: Vec<MidiEvent> = self.midi_events[..self.midi_event_count].to_vec();
+            // Handle MIDI learn and CC parameter control
+            self.handle_midi_learn_and_cc(&events);
+            // Handle standard MIDI events (notes, sustain, etc.)
+            self.voice_manager.handle_midi_events(&events);
             self.midi_event_count = 0;
+        }
+    }
+
+    /// Handle MIDI learn mode and CC parameter control
+    /// This runs on the audio thread during process_midi_events()
+    fn handle_midi_learn_and_cc(&mut self, events: &[MidiEvent]) {
+        for event in events {
+            if let MidiEvent::ControlChange { channel, controller, value } = *event {
+                // Validate ranges
+                if channel > 15 || controller > 127 {
+                    continue;
+                }
+
+                // Check if we're in learn mode
+                if let Some(_learning_param) = self.midi_learn_state.learning_param() {
+                    // Capture CC for learning parameter
+                    if let Some(_binding) = self.midi_learn_state.capture_cc(
+                        channel,
+                        controller,
+                        &mut self.midi_learn_bindings,
+                    ) {
+                        #[cfg(debug_assertions)]
+                        eprintln!(
+                            "MIDI Learn: Captured Ch{} CC{} -> Param{}",
+                            channel + 1,
+                            controller,
+                            _learning_param
+                        );
+                    }
+                    // Learn mode auto-exits after capture (handled in capture_cc)
+                    continue;
+                }
+
+                // Not in learn mode: check for existing binding
+                if let Some(binding) = self.midi_learn_bindings.get_binding(channel, controller) {
+                    // Apply CC value to bound parameter
+                    self.apply_cc_to_parameter(binding.param_index, value);
+                }
+            }
+        }
+    }
+
+    /// Apply MIDI CC value (0-127) to a bound parameter
+    /// Updates the CC target value for smoothing
+    fn apply_cc_to_parameter(&mut self, param_index: usize, cc_value: u8) {
+        if param_index >= 6 {
+            return;
+        }
+
+        let normalized = scale_cc_to_normalized(cc_value);
+        let target = scale_normalized_to_param(param_index, normalized);
+
+        // Store CC target for smoothing
+        self.cc_param_targets[param_index] = target;
+        self.cc_param_active[param_index] = true;
+
+        // Update smoother target immediately (will be smoothed in render)
+        use crate::plugin::parameters::ParameterId;
+        match ParameterId::from_index(param_index) {
+            Some(ParameterId::MasterGain) => {
+                self.gain_smoother.set_target(self.sample_rate, target);
+            }
+            Some(ParameterId::ElementSelector) => {
+                // Element selector: quantize and set directly (no smoothing)
+                let element = quantize_element_selector(normalized);
+                self.parameters.set_element_selector(element);
+                // Host param will be synced on next UI update; atomic storage is source of truth for audio thread
+            }
+            Some(ParameterId::Mass) => {
+                self.mass_smoother.set_target(self.sample_rate, target);
+            }
+            Some(ParameterId::Reactivity) => {
+                self.reactivity_smoother.set_target(self.sample_rate, target);
+            }
+            Some(ParameterId::State) => {
+                self.state_smoother.set_target(self.sample_rate, target);
+            }
+            Some(ParameterId::Radiance) => {
+                self.radiance_smoother.set_target(self.sample_rate, target);
+            }
+            None => {}
+        }
+    }
+
+    // ============================================================================
+    // MIDI Learn Public API (called from UI thread via parameter extensions)
+    // ============================================================================
+
+    /// Activate MIDI learn mode for a parameter
+    /// Called from UI thread when user clicks "Learn" button
+    pub fn midi_learn_activate(&mut self, param_index: usize) -> bool {
+        if param_index >= 6 {
+            return false;
+        }
+        self.midi_learn_state.activate_learn(param_index)
+    }
+
+    /// Deactivate MIDI learn mode for a parameter (cancel)
+    /// Called from UI thread when user clicks "Learn" again or presses Escape
+    pub fn midi_learn_deactivate(&mut self, param_index: usize) -> bool {
+        self.midi_learn_state.deactivate_learn(param_index)
+    }
+
+    /// Check if a parameter is currently in learn mode
+    pub fn midi_learn_is_active(&self, param_index: usize) -> bool {
+        self.midi_learn_state.is_learning(param_index)
+    }
+
+    /// Get the parameter currently in learn mode (if any)
+    pub fn midi_learn_active_param(&self) -> Option<usize> {
+        self.midi_learn_state.learning_param()
+    }
+
+    /// Get the binding for a parameter (for UI display)
+    pub fn midi_learn_get_binding(&self, param_index: usize) -> Option<MidiCCBinding> {
+        if param_index >= 6 {
+            return None;
+        }
+        self.midi_learn_bindings
+            .all_bindings()
+            .into_iter()
+            .find(|binding| binding.param_index == param_index)
+    }
+
+    /// Get all bindings for a parameter
+    pub fn midi_learn_get_all_bindings(&self, param_index: usize) -> Vec<MidiCCBinding> {
+        if param_index >= 6 {
+            return Vec::new();
+        }
+        self.midi_learn_bindings
+            .all_bindings()
+            .into_iter()
+            .filter(|b| b.param_index == param_index)
+            .collect()
+    }
+
+    /// Clear binding for a specific parameter
+    pub fn midi_learn_clear_parameter(&mut self, param_index: usize) -> Vec<MidiCCBinding> {
+        self.midi_learn_bindings.clear_parameter(param_index)
+    }
+
+    /// Clear all MIDI learn bindings
+    pub fn midi_learn_clear_all(&mut self) -> Vec<MidiCCBinding> {
+        self.midi_learn_bindings.clear_all()
+    }
+
+    /// Get all active bindings (for state serialization)
+    pub fn midi_learn_all_bindings(&self) -> Vec<MidiCCBinding> {
+        self.midi_learn_bindings.all_bindings()
+    }
+
+    /// Set MIDI learn bindings from saved state (for state restoration)
+    pub fn midi_learn_set_bindings(&mut self, bindings: Vec<MidiCCBinding>) {
+        self.midi_learn_bindings = MidiLearnBindings::new();
+        for binding in bindings {
+            self.midi_learn_bindings.set_binding(binding);
         }
     }
 
@@ -520,6 +694,9 @@ impl PeriodicInstrumentsProcessor {
             .unwrap_or_else(|| ElementRegistry::get(1).unwrap());
         let element_patch = create_patch(spec, macro_knobs);
         
+        // Get MIDI learn bindings
+        let midi_learn_bindings = self.midi_learn_all_bindings();
+        
         // Create patch with full state
         let patch = Patch::from_state(
             element_atomic_number,
@@ -527,6 +704,7 @@ impl PeriodicInstrumentsProcessor {
             &macro_knobs,
             engine_kind,
             &element_patch,
+            midi_learn_bindings,
         );
         
         // Serialize to VST3 binary format
@@ -576,6 +754,9 @@ impl PeriodicInstrumentsProcessor {
         self.prev_params.reactivity = macros.reactivity;
         self.prev_params.state = macros.state;
         self.prev_params.radiance = macros.radiance;
+        
+        // Restore MIDI learn bindings (clone to avoid partial move)
+        self.midi_learn_set_bindings(patch.midi_learn_bindings.clone());
         
         // Restore engine-specific patch parameters if present
         // These will be applied when voices are created
@@ -635,6 +816,7 @@ impl PeriodicInstrumentsProcessor {
             &macro_knobs,
             engine_kind,
             &element_patch,
+            Vec::new(), // No MIDI learn bindings for factory presets
         );
         
         let bytes = patch.to_vst3_bytes()?;
