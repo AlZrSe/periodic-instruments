@@ -458,6 +458,55 @@ impl Default for FxChainPatch {
     }
 }
 
+impl Default for OscillatorPatch {
+    fn default() -> Self {
+        Self {
+            waveform: crate::core::oscillator::Waveform::Sine,
+            pitch_offset_semitones: 0.0,
+            harmonic_count: 2,
+            layer_count: 1,
+            sub_gain: 0.0,
+        }
+    }
+}
+
+impl Default for FilterPatch {
+    fn default() -> Self {
+        Self {
+            base_cutoff: 8000.0,
+            base_resonance: 0.7,
+            formant_shift_hz: 0.0,
+            spectral_tilt: 0.0,
+            brightness: 0.5,
+        }
+    }
+}
+
+impl Default for EnvelopePatch {
+    fn default() -> Self {
+        Self {
+            base_attack: 0.001,
+            base_decay: 0.5,
+            base_sustain: 0.1,
+            base_release: 1.0,
+            speed_mult: 1.0,
+            decay_release_mult: 1.0,
+        }
+    }
+}
+
+impl Default for ElementPatch {
+    fn default() -> Self {
+        Self {
+            oscillator: OscillatorPatch::default(),
+            filter: FilterPatch::default(),
+            envelope: EnvelopePatch::default(),
+            fx_chain: FxChainPatch::default(),
+            macro_mod: MacroModRanges::default(),
+        }
+    }
+}
+
 /// Macro modulation ranges — defines how much each macro knob affects each DSP parameter
 #[derive(Debug, Clone, PartialEq)]
 pub struct MacroModRanges {

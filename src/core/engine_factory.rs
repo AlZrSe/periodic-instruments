@@ -39,7 +39,9 @@ pub fn create_engine(
     patch: Option<&Patch>,
 ) -> Box<dyn VoiceEngine> {
     // Patch override: if patch specifies a different engine kind, use that
-    let effective_kind = patch.and_then(|p| p.engine_kind).unwrap_or(kind);
+    let effective_kind = patch
+        .and_then(|p| p.engine_kind.and_then(EngineKind::from_repr))
+        .unwrap_or(kind);
 
     match effective_kind {
         EngineKind::Subtractive => Box::new(SubtractiveEngine::new(sample_rate)),

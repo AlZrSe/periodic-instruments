@@ -1,0 +1,76 @@
+{
+  "preset_version": 1,
+  "element_atomic_number": 46,
+  "hydrogen_dual_mode": false,
+  "macro_knobs": {
+    "mass": 0.5,
+    "reactivity": 0.5,
+    "state": 0.5,
+    "radiance": 0.5
+  },
+  "engine_kind": 0,
+  "element_patch": {
+    "oscillator": {
+      "waveform": 1,
+      "pitch_offset_semitones": -4.3952484,
+      "harmonic_count": 4,
+      "layer_count": 2,
+      "sub_gain": 0.42441753
+    },
+    "filter": {
+      "base_cutoff": 3149.9998,
+      "base_resonance": 1.2,
+      "formant_shift_hz": 0.0,
+      "spectral_tilt": 0.0,
+      "brightness": 0.55
+    },
+    "envelope": {
+      "base_attack": 0.005039846,
+      "base_decay": 4.3197575,
+      "base_sustain": 0.3,
+      "base_release": 8.639515,
+      "speed_mult": 1.4975001,
+      "decay_release_mult": 8.639515
+    },
+    "fx_chain": {
+      "chain_type": "Chorus, gentle delay",
+      "granular_amount": 0.0,
+      "lfo_rate_hz": 0.1,
+      "pitch_instability_cents": 0.0,
+      "resonance_boost": 1.0,
+      "glide_time_ms": 0.0,
+      "harmonic_pull": 0.0
+    },
+    "macro_mod": {
+      "mass": {
+        "decay_mult": 1.0,
+        "sub_gain": 0.5,
+        "cutoff_weight": 0.3,
+        "resonance_boost": 1.0
+      },
+      "reactivity": {
+        "attack_speed": 2.0,
+        "cutoff_brightness": 1.0,
+        "mod_probability": 0.8
+      },
+      "state": {
+        "sustain_level": 0.25,
+        "envelope_curvature": 1.0,
+        "decay_shape": 1.0
+      },
+      "radiance": {
+        "cutoff_shift_octaves": 2.0,
+        "spectral_tilt": 1.0,
+        "harmonic_boost": 1.0
+      }
+    }
+  },
+  "subtractive": null,
+  "fm": null,
+  "granular": null,
+  "wavetable": null,
+  "physical_modeling": null,
+  "name": "Palladium Default",
+  "author": "Periodic Instruments",
+  "version": 1
+}
