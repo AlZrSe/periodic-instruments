@@ -103,7 +103,7 @@ impl Default for ElementConfig {
 }
 
 /// Voice parameters passed to render function
-/// Contains smoothed macro values and element patch snapshot
+/// Contains smoothed macro values, element patch snapshot, and per-voice MPE state
 #[derive(Debug, Clone)]
 pub struct VoiceParams {
     /// Smoothed master gain (linear 0.0-2.0)
@@ -118,6 +118,15 @@ pub struct VoiceParams {
     pub radiance: f32,
     /// Current element patch (snapshot at note-on)
     pub patch: ElementPatch,
+    // MPE per-voice expression state
+    /// MPE pitch bend in semitones (default 0, range ±48 for MPE, ±2 for non-MPE)
+    pub mpe_bend: f32,
+    /// MPE channel pressure (0.0-1.0)
+    pub mpe_pressure: f32,
+    /// MPE slide / CC 74 (0.0-1.0)
+    pub mpe_slide: f32,
+    /// MPE bend range in semitones (configurable, default 48 for MPE, 2 for non-MPE)
+    pub mpe_bend_range: f32,
 }
 
 impl Default for VoiceParams {
@@ -157,6 +166,11 @@ impl Default for VoiceParams {
             state: 0.5,
             radiance: 0.5,
             patch,
+            // MPE defaults (non-MPE mode)
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0,
         }
     }
 }
@@ -171,6 +185,11 @@ impl VoiceParams {
             state: macros.state,
             radiance: macros.radiance,
             patch,
+            // MPE defaults (will be overridden per-voice in processor)
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0,
         }
     }
 

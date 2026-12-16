@@ -84,7 +84,7 @@ impl Plugin for PeriodicInstrumentsPlugin {
         aux_output_ports: &[],
         ..AudioIOLayout::const_default()
     }];
-    const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
+    const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const MIDI_OUTPUT: MidiConfig = MidiConfig::None;
     type Editor = VstguiEditor;
     type SysExMessage = ();
@@ -205,7 +205,7 @@ impl Plugin for PeriodicInstrumentsPlugin {
 
 /// Convert nice-plug NoteEvent to internal MidiEvent
 fn convert_note_event(event: &nice_plug::prelude::NoteEvent<()>) -> Option<MidiEvent> {
-    use crate::core::voice_manager::MidiEvent as OurMidiEvent;
+    use crate::core::MidiEvent as OurMidiEvent;
     use nice_plug::prelude::NoteEvent as NiceNoteEvent;
 
     match event {
@@ -246,7 +246,42 @@ fn convert_note_event(event: &nice_plug::prelude::NoteEvent<()>) -> Option<MidiE
                 None
             }
         }
-        _ => None, // Ignore other event types (poly pressure, channel pressure, pitch bend, etc.)
+        NiceNoteEvent::MidiPitchBend { channel, value, .. } => {
+            if *channel <= 15 {
+                // Convert pitch bend from f32 [-1, 1] to u16 [0, 16383]
+                // value 0.0 = center (8192), -1.0 = 0, 1.0 = 16383
+                let pb_value = ((value + 1.0) * 8192.0).clamp(0.0, 16383.0) as u16;
+                Some(OurMidiEvent::pitch_bend(*channel, pb_value))
+            } else {
+                None
+            }
+        }
+        NiceNoteEvent::MidiChannelPressure {
+            channel, pressure, ..
+        } => {
+            if *channel <= 15 {
+                // Convert channel pressure from f32 [0, 1] to u8 [0, 127]
+                let pressure_val = (pressure * 127.0).clamp(0.0, 127.0) as u8;
+                Some(OurMidiEvent::channel_pressure(*channel, pressure_val))
+            } else {
+                None
+            }
+        }
+        NiceNoteEvent::PolyPressure {
+            channel,
+            note,
+            pressure,
+            ..
+        } => {
+            if *channel <= 15 && *note <= 127 {
+                // Convert poly pressure from f32 [0, 1] to u8 [0, 127]
+                let pressure_val = (pressure * 127.0).clamp(0.0, 127.0) as u8;
+                Some(OurMidiEvent::poly_pressure(*channel, *note, pressure_val))
+            } else {
+                None
+            }
+        }
+        _ => None,
     }
 }
 

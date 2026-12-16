@@ -30,6 +30,15 @@ pub struct Voice {
     element_config: ElementConfig,
     /// Sample rate
     sample_rate: f32,
+    // MPE per-voice expression state
+    /// MPE pitch bend in semitones (default 0, range ±48 for MPE, ±2 for non-MPE)
+    mpe_bend: f32,
+    /// MPE channel pressure (0.0-1.0)
+    mpe_pressure: f32,
+    /// MPE slide / CC 74 (0.0-1.0)
+    mpe_slide: f32,
+    /// MPE bend range in semitones (configurable, default 48 for MPE, 2 for non-MPE)
+    mpe_bend_range: f32,
 }
 
 impl Voice {
@@ -45,6 +54,11 @@ impl Voice {
             active: false,
             element_config: ElementConfig::default(),
             sample_rate,
+            // MPE defaults
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0, // Default non-MPE bend range ±2 semitones
         }
     }
 
@@ -52,14 +66,34 @@ impl Voice {
     ///
     /// Resets oscillator phase, starts ADSR attack, captures element config
     pub fn note_on(&mut self, note: u8, velocity: u8, element_config: ElementConfig) {
+        self.note_on_with_mpe(note, velocity, element_config, 0.0, 0.0, 0.0, 2.0);
+    }
+
+    /// Trigger note on with MPE state
+    #[allow(clippy::too_many_arguments)]
+    pub fn note_on_with_mpe(
+        &mut self,
+        note: u8,
+        velocity: u8,
+        element_config: ElementConfig,
+        mpe_bend: f32,
+        mpe_pressure: f32,
+        mpe_slide: f32,
+        mpe_bend_range: f32,
+    ) {
         self.note = note;
         self.velocity = velocity;
         self.velocity_norm = velocity as f32 / 127.0;
         self.active = true;
         self.element_config = element_config;
+        // Initialize MPE state
+        self.mpe_bend = mpe_bend;
+        self.mpe_pressure = mpe_pressure;
+        self.mpe_slide = mpe_slide;
+        self.mpe_bend_range = mpe_bend_range;
 
-        // Set oscillator frequency from MIDI note
-        self.oscillator.set_midi_note(note, self.sample_rate);
+        // Set oscillator frequency from MIDI note (with pitch bend)
+        self.set_oscillator_frequency_with_bend(note);
         // Set waveform from element config
         self.oscillator.set_waveform(element_config.waveform);
         // Reset phase for clean attack
@@ -81,6 +115,25 @@ impl Voice {
 
         // Trigger envelope
         self.adsr.note_on();
+    }
+
+    /// Set oscillator frequency with MPE pitch bend applied
+    fn set_oscillator_frequency_with_bend(&mut self, note: u8) {
+        // Base frequency from MIDI note
+        let base_freq = 440.0 * 2.0_f32.powf((note as f32 - 69.0) / 12.0);
+        // Apply pitch bend in semitones (convert to frequency ratio)
+        let bend_ratio = 2.0_f32.powf(self.mpe_bend / 12.0);
+        let freq = base_freq * bend_ratio;
+        self.oscillator.set_frequency(freq, self.sample_rate);
+    }
+
+    /// Update MPE expression state (called per block from voice manager)
+    pub fn update_mpe(&mut self, bend: f32, pressure: f32, slide: f32) {
+        self.mpe_bend = bend.clamp(-self.mpe_bend_range, self.mpe_bend_range);
+        self.mpe_pressure = pressure.clamp(0.0, 1.0);
+        self.mpe_slide = slide.clamp(0.0, 1.0);
+        // Update oscillator frequency with new bend
+        self.set_oscillator_frequency_with_bend(self.note);
     }
 
     /// Trigger note off
@@ -118,6 +171,11 @@ impl Voice {
     /// Signal chain: Oscillator → Filter → ADSR → Gain (velocity × master_gain)
     /// Writes stereo interleaved output (L=R for mono source)
     ///
+    /// MPE Modulation:
+    /// - Pitch bend (mpe_bend) → oscillator frequency (applied in update_mpe)
+    /// - Pressure (mpe_pressure) → amplitude gain multiplier and filter cutoff
+    /// - Slide (mpe_slide) → filter cutoff modulation
+    ///
     /// # Arguments
     /// * `block` - Output buffer (stereo interleaved, length = 2 * frames)
     /// * `params` - Voice parameters (smoothed macros, master gain, element config)
@@ -131,12 +189,25 @@ impl Voice {
         }
 
         // Compute effective DSP parameters from macros + element config
-        let cutoff = params.effective_cutoff();
+        let mut cutoff = params.effective_cutoff();
         let resonance = params.effective_resonance();
         let attack = params.effective_attack();
         let decay = params.effective_decay();
         let sustain = params.effective_sustain();
         let release = params.effective_release();
+
+        // Apply MPE pressure to filter cutoff (pressure opens filter)
+        // Pressure range 0.0-1.0 maps to cutoff multiplier 1.0-4.0 (up to +2 octaves)
+        let pressure_cutoff_mult = 1.0 + self.mpe_pressure * 3.0;
+        cutoff *= pressure_cutoff_mult;
+
+        // Apply MPE slide to filter cutoff (slide shifts cutoff)
+        // Slide range 0.0-1.0 maps to cutoff multiplier 0.25-4.0 (±2 octaves around center)
+        let slide_cutoff_mult = 2.0_f32.powf((self.mpe_slide - 0.5) * 4.0);
+        cutoff *= slide_cutoff_mult;
+
+        // Clamp cutoff to valid range
+        let cutoff = cutoff.clamp(20.0, 20000.0);
 
         // Update filter coefficients if changed (per-block update is fine for MVP)
         self.filter.set_cutoff(cutoff, self.sample_rate);
@@ -149,7 +220,7 @@ impl Voice {
         // Render each frame
         let frames = block.len() / 2;
         for i in 0..frames {
-            // 1. Oscillator
+            // 1. Oscillator (frequency already updated with pitch bend via update_mpe)
             let osc_out = self.oscillator.next_sample();
 
             // 2. Filter
@@ -158,8 +229,10 @@ impl Voice {
             // 3. ADSR envelope
             let env = self.adsr.next_sample();
 
-            // 4. Apply gain: envelope * velocity * master_gain
-            let gain = env * self.velocity_norm * params.master_gain;
+            // 4. Apply gain: envelope * velocity * master_gain * pressure
+            // Pressure adds to amplitude (0.0 = no extra gain, 1.0 = +6dB)
+            let pressure_gain = 1.0 + self.mpe_pressure;
+            let gain = env * self.velocity_norm * params.master_gain * pressure_gain;
             let out = filtered * gain;
 
             // Denormal flush on final output
@@ -185,12 +258,19 @@ impl Voice {
             return;
         }
 
-        let cutoff = params.effective_cutoff();
+        let mut cutoff = params.effective_cutoff();
         let resonance = params.effective_resonance();
         let attack = params.effective_attack();
         let decay = params.effective_decay();
         let sustain = params.effective_sustain();
         let release = params.effective_release();
+
+        // Apply MPE pressure and slide to cutoff (same as stereo render)
+        let pressure_cutoff_mult = 1.0 + self.mpe_pressure * 3.0;
+        cutoff *= pressure_cutoff_mult;
+        let slide_cutoff_mult = 2.0_f32.powf((self.mpe_slide - 0.5) * 4.0);
+        cutoff *= slide_cutoff_mult;
+        let cutoff = cutoff.clamp(20.0, 20000.0);
 
         self.filter.set_cutoff(cutoff, self.sample_rate);
         self.filter.set_resonance(resonance);
@@ -201,7 +281,8 @@ impl Voice {
             let osc_out = self.oscillator.next_sample();
             let filtered = self.filter.process_sample(osc_out);
             let env = self.adsr.next_sample();
-            let gain = env * self.velocity_norm * params.master_gain;
+            let pressure_gain = 1.0 + self.mpe_pressure;
+            let gain = env * self.velocity_norm * params.master_gain * pressure_gain;
             let out = filtered * gain;
             *sample = if out.abs() < 1e-15 { 0.0 } else { out };
         }
@@ -220,6 +301,11 @@ impl Voice {
         self.oscillator.reset_phase();
         self.adsr.reset();
         self.filter.reset();
+        // Reset MPE state
+        self.mpe_bend = 0.0;
+        self.mpe_pressure = 0.0;
+        self.mpe_slide = 0.0;
+        self.mpe_bend_range = 2.0;
     }
 
     /// Set sample rate (call when sample rate changes)
@@ -246,6 +332,11 @@ impl From<&VoiceManagerVoice> for Voice {
         voice.velocity = vm_voice.velocity;
         voice.velocity_norm = vm_voice.velocity as f32 / 127.0;
         voice.active = vm_voice.active;
+        // Copy MPE state
+        voice.mpe_bend = vm_voice.mpe_bend;
+        voice.mpe_pressure = vm_voice.mpe_pressure;
+        voice.mpe_slide = vm_voice.mpe_slide;
+        voice.mpe_bend_range = vm_voice.mpe_bend_range;
         // Note: oscillator, filter, adsr need to be configured separately
         voice
     }
@@ -355,11 +446,14 @@ mod tests {
     fn test_master_gain_application() {
         let mut voice = create_test_voice();
 
-        let mut params_unity = VoiceParams::default();
-        params_unity.master_gain = 1.0;
-
-        let mut params_half = VoiceParams::default();
-        params_half.master_gain = 0.5;
+        let params_unity = VoiceParams {
+            master_gain: 1.0,
+            ..VoiceParams::default()
+        };
+        let params_half = VoiceParams {
+            master_gain: 0.5,
+            ..VoiceParams::default()
+        };
 
         let mut block_unity = [0.0f32; 512];
         let mut block_half = [0.0f32; 512];
@@ -529,17 +623,20 @@ mod tests {
         voice.note_on(60, 100, element);
 
         // Render with different macro values
-        let mut params_low = VoiceParams::default();
-        params_low.mass = 0.0;
-        params_low.reactivity = 0.0;
-        params_low.state = 0.0;
-        params_low.radiance = 0.0;
-
-        let mut params_high = VoiceParams::default();
-        params_high.mass = 1.0;
-        params_high.reactivity = 1.0;
-        params_high.state = 1.0;
-        params_high.radiance = 1.0;
+        let params_low = VoiceParams {
+            mass: 0.0,
+            reactivity: 0.0,
+            state: 0.0,
+            radiance: 0.0,
+            ..VoiceParams::default()
+        };
+        let params_high = VoiceParams {
+            mass: 1.0,
+            reactivity: 1.0,
+            state: 1.0,
+            radiance: 1.0,
+            ..VoiceParams::default()
+        };
 
         let mut block_low = [0.0f32; 512];
         let mut block_high = [0.0f32; 512];

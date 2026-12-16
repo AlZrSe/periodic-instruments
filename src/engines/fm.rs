@@ -34,6 +34,15 @@ pub struct FMEngine {
     active: bool,
     /// Whether in release phase
     in_release: bool,
+    // MPE per-voice expression state
+    /// MPE pitch bend in semitones
+    mpe_bend: f32,
+    /// MPE channel pressure (0.0-1.0)
+    mpe_pressure: f32,
+    /// MPE slide / CC 74 (0.0-1.0)
+    mpe_slide: f32,
+    /// MPE bend range in semitones
+    mpe_bend_range: f32,
 }
 
 impl FMEngine {
@@ -56,6 +65,11 @@ impl FMEngine {
             velocity: 1.0,
             active: false,
             in_release: false,
+            // MPE defaults
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0,
         }
     }
 
@@ -113,6 +127,24 @@ impl VoiceEngine for FMEngine {
             return;
         }
 
+        // Update MPE state from VoiceParams (per-voice, per-block)
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
+
+        // Compute pitch bend frequency multiplier
+        let bend_ratio = 2.0_f32.powf(self.mpe_bend / 12.0);
+
+        // Compute pressure gain multiplier
+        let pressure_gain = 1.0 + self.mpe_pressure;
+
+        // Apply pitch bend to base frequency
+        let bent_base_freq = self.base_freq * bend_ratio;
+        self.carrier.set_frequency(bent_base_freq, self.sample_rate);
+        self.modulator
+            .set_frequency(bent_base_freq * self.ratio, self.sample_rate);
+
         self.update_params(params);
         let master_gain = params.master_gain;
 
@@ -138,15 +170,12 @@ impl VoiceEngine for FMEngine {
             let mod_sample = self.modulator.next_sample() * modulator_env;
 
             // FM: carrier phase is modulated by modulator output
-            // We implement phase modulation by temporarily adjusting carrier phase increment
-            // This is a simplified approach - proper FM would use a dedicated phase modulation oscillator
             let mod_signal = mod_sample * self.mod_index;
 
             // Store original phase increment
             let orig_phase_inc = self.carrier.phase_inc();
 
-            // Apply phase modulation: phase_inc = base_phase_inc * (1 + mod_signal * modulation_depth)
-            // modulation_depth of 0.1 means ±10% frequency deviation
+            // Apply phase modulation
             let modulation_depth = 0.1;
             let modulated_phase_inc =
                 (orig_phase_inc as f64 * (1.0 + mod_signal as f64 * modulation_depth)) as u64;
@@ -157,8 +186,8 @@ impl VoiceEngine for FMEngine {
             // Restore original phase increment
             self.carrier.set_phase_inc(orig_phase_inc);
 
-            // Apply carrier envelope and velocity
-            let sample = carrier_sample * carrier_env * self.velocity * master_gain;
+            // Apply carrier envelope, velocity, pressure, and master gain
+            let sample = carrier_sample * carrier_env * self.velocity * pressure_gain * master_gain;
 
             // Write stereo
             let idx = i * 2;
@@ -174,6 +203,12 @@ impl VoiceEngine for FMEngine {
         self.velocity = velocity as f32 / 127.0;
         self.active = true;
         self.in_release = false;
+
+        // Initialize MPE state from VoiceParams
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
 
         self.update_params(params);
         self.update_frequencies();
