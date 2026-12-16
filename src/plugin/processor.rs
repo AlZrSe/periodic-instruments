@@ -14,7 +14,10 @@ use crate::core::element_config::{MacroKnobs, VoiceParams};
 use crate::core::patch::Patch;
 use crate::core::voice_manager::{MidiEvent, VoiceManager};
 use crate::elements::{factory::create_patch, ElementRegistry};
-use crate::plugin::parameters::{MidiCCBinding, MidiLearnBindings, MidiLearnState, scale_cc_to_normalized, scale_normalized_to_param, quantize_element_selector};
+use crate::plugin::parameters::{
+    quantize_element_selector, scale_cc_to_normalized, scale_normalized_to_param, MidiCCBinding,
+    MidiLearnBindings, MidiLearnState,
+};
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 use nice_plug::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -454,7 +457,12 @@ impl PeriodicInstrumentsProcessor {
     /// This runs on the audio thread during process_midi_events()
     fn handle_midi_learn_and_cc(&mut self, events: &[MidiEvent]) {
         for event in events {
-            if let MidiEvent::ControlChange { channel, controller, value } = *event {
+            if let MidiEvent::ControlChange {
+                channel,
+                controller,
+                value,
+            } = *event
+            {
                 // Validate ranges
                 if channel > 15 || controller > 127 {
                     continue;
@@ -519,7 +527,8 @@ impl PeriodicInstrumentsProcessor {
                 self.mass_smoother.set_target(self.sample_rate, target);
             }
             Some(ParameterId::Reactivity) => {
-                self.reactivity_smoother.set_target(self.sample_rate, target);
+                self.reactivity_smoother
+                    .set_target(self.sample_rate, target);
             }
             Some(ParameterId::State) => {
                 self.state_smoother.set_target(self.sample_rate, target);
@@ -629,22 +638,28 @@ impl PeriodicInstrumentsProcessor {
             ElementRegistry::get(element).unwrap_or_else(|| ElementRegistry::get(1).unwrap());
         let patch = create_patch(spec, MacroKnobs::DEFAULT);
 
-        // Create VoiceParams for this block using the patch
+        // Create base VoiceParams for this block using the patch
         let macro_knobs = MacroKnobs::new(macros[0], macros[1], macros[2], macros[3]);
-        let voice_params = VoiceParams::from_patch(patch, macro_knobs);
-        // Override master_gain with smoothed value
-        let mut voice_params = voice_params;
-        voice_params.master_gain = gain;
+        let base_voice_params = VoiceParams::from_patch(patch, macro_knobs);
 
         // Trigger engine note_on for newly active voices (not in release)
-        self.voice_manager.trigger_engine_note_on(&voice_params);
+        self.voice_manager
+            .trigger_engine_note_on(&base_voice_params);
 
         // Prepare stereo output buffer (interleaved for engine)
         let mut stereo_buffer = vec![0.0f32; block_size * 2];
 
-        // Render each active voice
+        // Render each active voice with per-voice MPE state
         for voice in self.voice_manager.iter_active_mut() {
             if let Some(engine) = &mut voice.engine {
+                // Create per-voice VoiceParams with MPE state
+                let mut voice_params = base_voice_params.clone();
+                voice_params.master_gain = gain;
+                voice_params.mpe_bend = voice.mpe_bend;
+                voice_params.mpe_pressure = voice.mpe_pressure;
+                voice_params.mpe_slide = voice.mpe_slide;
+                voice_params.mpe_bend_range = voice.mpe_bend_range;
+
                 // Engine renders stereo interleaved
                 engine.render_block(&mut stereo_buffer, &voice_params, block_size);
 
@@ -684,19 +699,19 @@ impl PeriodicInstrumentsProcessor {
             self.parameters.state.load(Ordering::Relaxed),
             self.parameters.radiance.load(Ordering::Relaxed),
         );
-        
+
         // Get engine kind from current element category
         let category = self.voice_manager.current_category();
         let engine_kind = crate::core::engine_factory::engine_for_category(category);
-        
+
         // Get element spec and create element_patch for full state capture
         let spec = ElementRegistry::get(element_atomic_number)
             .unwrap_or_else(|| ElementRegistry::get(1).unwrap());
         let element_patch = create_patch(spec, macro_knobs);
-        
+
         // Get MIDI learn bindings
         let midi_learn_bindings = self.midi_learn_all_bindings();
-        
+
         // Create patch with full state
         let patch = Patch::from_state(
             element_atomic_number,
@@ -706,7 +721,7 @@ impl PeriodicInstrumentsProcessor {
             &element_patch,
             midi_learn_bindings,
         );
-        
+
         // Serialize to VST3 binary format
         patch.to_vst3_bytes().unwrap_or_default()
     }
@@ -717,35 +732,42 @@ impl PeriodicInstrumentsProcessor {
         if data.is_empty() {
             return Ok(()); // No state to restore
         }
-        
+
         // Deserialize patch from VST3 binary format
         let patch = Patch::from_vst3_bytes(data)?;
-        
+
         // Validate patch version
         if patch.preset_version > 1 {
             // Future version - try to load anyway with defaults for unknown fields
             #[cfg(debug_assertions)]
-            eprintln!("Warning: Loading preset from future version {}", patch.preset_version);
+            eprintln!(
+                "Warning: Loading preset from future version {}",
+                patch.preset_version
+            );
         }
-        
+
         // Restore element selector
         let new_element = patch.element_atomic_number.clamp(1, 94);
         self.parameters.set_element_selector(new_element);
-        
+
         // Restore macro knobs (clone to avoid partial move)
         let macro_knobs = patch.macro_knobs.clone();
         let macros: MacroKnobs = macro_knobs.into();
         self.parameters.mass.store(macros.mass, Ordering::Relaxed);
-        self.parameters.reactivity.store(macros.reactivity, Ordering::Relaxed);
+        self.parameters
+            .reactivity
+            .store(macros.reactivity, Ordering::Relaxed);
         self.parameters.state.store(macros.state, Ordering::Relaxed);
-        self.parameters.radiance.store(macros.radiance, Ordering::Relaxed);
-        
+        self.parameters
+            .radiance
+            .store(macros.radiance, Ordering::Relaxed);
+
         // Update smoothers with new values (immediate, no smoothing for preset load)
         self.mass_smoother.reset(macros.mass);
         self.reactivity_smoother.reset(macros.reactivity);
         self.state_smoother.reset(macros.state);
         self.radiance_smoother.reset(macros.radiance);
-        
+
         // Update voice manager element (triggers engine swap if category changed)
         self.voice_manager.set_element(new_element);
         self.current_element = new_element;
@@ -754,16 +776,16 @@ impl PeriodicInstrumentsProcessor {
         self.prev_params.reactivity = macros.reactivity;
         self.prev_params.state = macros.state;
         self.prev_params.radiance = macros.radiance;
-        
+
         // Restore MIDI learn bindings (clone to avoid partial move)
         self.midi_learn_set_bindings(patch.midi_learn_bindings.clone());
-        
+
         // Restore engine-specific patch parameters if present
         // These will be applied when voices are created
         if let Some(engine_kind) = patch.get_engine_kind() {
             // Verify engine kind matches current element category
             let expected_kind = crate::core::engine_factory::engine_for_category(
-                self.voice_manager.current_category()
+                self.voice_manager.current_category(),
             );
             if engine_kind != expected_kind {
                 #[cfg(debug_assertions)]
@@ -773,43 +795,49 @@ impl PeriodicInstrumentsProcessor {
                 );
             }
         }
-        
+
         // Store element_patch for voice initialization
         // The element_patch will be used when creating new voices
         if patch.element_patch.is_some() {
             #[cfg(debug_assertions)]
-            eprintln!("Loaded preset with full element_patch for element {}", new_element);
+            eprintln!(
+                "Loaded preset with full element_patch for element {}",
+                new_element
+            );
         }
-        
+
         // Apply engine-specific patch overrides
         // These are stored in the patch and would be applied in set_patch on engines
         // For now, we just ensure the state is consistent
-        
+
         Ok(())
     }
 
     /// Load a factory preset by element atomic number
-    pub fn load_factory_preset(&mut self, atomic_number: u8) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn load_factory_preset(
+        &mut self,
+        atomic_number: u8,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         use crate::core::patch::Patch;
-        
+
         let preset_name = format!("factory_{:03}.json", atomic_number);
         let preset_path = format!("resources/presets/factory/{}", preset_name);
-        
+
         // Try to load from filesystem (for development)
         if let Ok(json) = std::fs::read_to_string(&preset_path) {
             let patch = Patch::from_json(&json)?;
             let bytes = patch.to_vst3_bytes()?;
             return self.set_component_state(&bytes);
         }
-        
+
         // Fallback: create default preset for element
-        let spec = ElementRegistry::get(atomic_number)
-            .unwrap_or_else(|| ElementRegistry::get(1).unwrap());
+        let spec =
+            ElementRegistry::get(atomic_number).unwrap_or_else(|| ElementRegistry::get(1).unwrap());
         let macro_knobs = MacroKnobs::DEFAULT;
         let element_patch = create_patch(spec, macro_knobs);
         let category = crate::elements::factory::get_element_category(atomic_number);
         let engine_kind = crate::core::engine_factory::engine_for_category(category);
-        
+
         let patch = Patch::from_state(
             atomic_number,
             atomic_number == 1,
@@ -818,7 +846,7 @@ impl PeriodicInstrumentsProcessor {
             &element_patch,
             Vec::new(), // No MIDI learn bindings for factory presets
         );
-        
+
         let bytes = patch.to_vst3_bytes()?;
         self.set_component_state(&bytes)
     }

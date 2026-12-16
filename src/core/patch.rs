@@ -5,7 +5,7 @@
 
 use crate::core::engine::EngineKind;
 use crate::elements::mapping::{
-    ElementPatch, EnvelopePatch, FilterPatch, FxChainPatch, MacroModRanges, MacroKnobs,
+    ElementPatch, EnvelopePatch, FilterPatch, FxChainPatch, MacroKnobs, MacroModRanges,
     MassModDepths, OscillatorPatch, RadianceModDepths, ReactivityModDepths, StateModDepths,
 };
 use crate::plugin::parameters::MidiCCBinding;
@@ -466,7 +466,8 @@ impl From<SerializableElementPatch> for ElementPatch {
 impl From<SerializableOscillatorPatch> for OscillatorPatch {
     fn from(s: SerializableOscillatorPatch) -> Self {
         Self {
-            waveform: crate::core::oscillator::Waveform::from_repr(s.waveform).unwrap_or(crate::core::oscillator::Waveform::Sine),
+            waveform: crate::core::oscillator::Waveform::from_repr(s.waveform)
+                .unwrap_or(crate::core::oscillator::Waveform::Sine),
             pitch_offset_semitones: s.pitch_offset_semitones,
             harmonic_count: s.harmonic_count,
             layer_count: s.layer_count,
@@ -585,8 +586,15 @@ mod tests {
     fn test_patch_from_state() {
         let macro_knobs = MacroKnobs::new(0.3, 0.7, 0.2, 0.8);
         let element_patch = ElementPatch::default(); // Uses Default impl
-        let patch = Patch::from_state(79, false, &macro_knobs, EngineKind::Subtractive, &element_patch, Vec::new());
-        
+        let patch = Patch::from_state(
+            79,
+            false,
+            &macro_knobs,
+            EngineKind::Subtractive,
+            &element_patch,
+            Vec::new(),
+        );
+
         assert_eq!(patch.element_atomic_number, 79);
         assert_eq!(patch.macro_knobs.mass, 0.3);
         assert_eq!(patch.macro_knobs.reactivity, 0.7);
@@ -600,11 +608,18 @@ mod tests {
     fn test_patch_json_roundtrip() {
         let macro_knobs = MacroKnobs::new(0.3, 0.7, 0.2, 0.8);
         let element_patch = ElementPatch::default();
-        let patch = Patch::from_state(26, false, &macro_knobs, EngineKind::Subtractive, &element_patch, Vec::new());
-        
+        let patch = Patch::from_state(
+            26,
+            false,
+            &macro_knobs,
+            EngineKind::Subtractive,
+            &element_patch,
+            Vec::new(),
+        );
+
         let json = patch.to_json().unwrap();
         let restored = Patch::from_json(&json).unwrap();
-        
+
         assert_eq!(patch.element_atomic_number, restored.element_atomic_number);
         assert_eq!(patch.macro_knobs, restored.macro_knobs);
         assert_eq!(patch.engine_kind, restored.engine_kind);
@@ -616,11 +631,18 @@ mod tests {
     fn test_patch_vst3_bytes_roundtrip() {
         let macro_knobs = MacroKnobs::new(0.3, 0.7, 0.2, 0.8);
         let element_patch = ElementPatch::default();
-        let patch = Patch::from_state(6, false, &macro_knobs, EngineKind::Subtractive, &element_patch, Vec::new());
-        
+        let patch = Patch::from_state(
+            6,
+            false,
+            &macro_knobs,
+            EngineKind::Subtractive,
+            &element_patch,
+            Vec::new(),
+        );
+
         let bytes = patch.to_vst3_bytes().unwrap();
         let restored = Patch::from_vst3_bytes(&bytes).unwrap();
-        
+
         assert_eq!(patch.element_atomic_number, restored.element_atomic_number);
         assert_eq!(patch.macro_knobs, restored.macro_knobs);
         assert_eq!(patch.engine_kind, restored.engine_kind);
@@ -632,13 +654,13 @@ mod tests {
         let mut sub = SubtractivePatch::default();
         sub.waveform = Some(1);
         sub.filter_type = Some(0);
-        
+
         let patch = Patch {
             engine_kind: Some(EngineKind::Subtractive as u8),
             subtractive: Some(sub),
             ..Default::default()
         };
-        
+
         assert!(patch.subtractive.is_some());
         assert_eq!(patch.subtractive.unwrap().waveform, Some(1));
     }
@@ -648,13 +670,13 @@ mod tests {
         let mut fm = FMPatch::default();
         fm.ratio = Some(2.0);
         fm.mod_index = Some(5.0);
-        
+
         let patch = Patch {
             engine_kind: Some(EngineKind::FM as u8),
             fm: Some(fm),
             ..Default::default()
         };
-        
+
         assert!(patch.fm.is_some());
         assert_eq!(patch.fm.unwrap().ratio, Some(2.0));
     }
@@ -664,13 +686,13 @@ mod tests {
         let mut gran = GranularPatch::default();
         gran.grain_size_ms = Some(50.0);
         gran.density = Some(100.0);
-        
+
         let patch = Patch {
             engine_kind: Some(EngineKind::Granular as u8),
             granular: Some(gran),
             ..Default::default()
         };
-        
+
         assert!(patch.granular.is_some());
         assert_eq!(patch.granular.unwrap().grain_size_ms, Some(50.0));
     }
@@ -680,7 +702,7 @@ mod tests {
         let macros = MacroKnobs::new(0.25, 0.75, 0.1, 0.9);
         let serializable: SerializableMacroKnobs = (&macros).into();
         let restored: MacroKnobs = serializable.into();
-        
+
         assert_eq!(macros.mass, restored.mass);
         assert_eq!(macros.reactivity, restored.reactivity);
         assert_eq!(macros.state, restored.state);

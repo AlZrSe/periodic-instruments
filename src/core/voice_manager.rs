@@ -21,6 +21,12 @@ pub enum MidiEvent {
     Note { channel: u8, note: u8, velocity: u8 },
     /// Control Change
     ControlChange { channel: u8, controller: u8, value: u8 },
+    /// Pitch Bend (14-bit, 0-16383) - MPE per-note on member channels
+    PitchBend { channel: u8, value: u16 },
+    /// Channel Pressure (0-127) - MPE per-note on member channels
+    ChannelPressure { channel: u8, value: u8 },
+    /// Polyphonic Pressure (0-127) - MPE per-note on member channels
+    PolyPressure { channel: u8, note: u8, value: u8 },
 }
 
 impl MidiEvent {
@@ -37,6 +43,21 @@ impl MidiEvent {
     /// Create a Control Change event
     pub fn cc(channel: u8, controller: u8, value: u8) -> Self {
         Self::ControlChange { channel, controller, value }
+    }
+
+    /// Create a Pitch Bend event (14-bit value 0-16383)
+    pub fn pitch_bend(channel: u8, value: u16) -> Self {
+        Self::PitchBend { channel, value }
+    }
+
+    /// Create a Channel Pressure event (0-127)
+    pub fn channel_pressure(channel: u8, value: u8) -> Self {
+        Self::ChannelPressure { channel, value }
+    }
+
+    /// Create a Polyphonic Pressure event (0-127)
+    pub fn poly_pressure(channel: u8, note: u8, value: u8) -> Self {
+        Self::PolyPressure { channel, note, value }
     }
 
     /// Check if this is a Note On event (velocity > 0)
@@ -59,11 +80,40 @@ impl MidiEvent {
         matches!(self, Self::ControlChange { controller, .. } if *controller == 123)
     }
 
+    /// Check if this is a Pitch Bend event
+    pub fn is_pitch_bend(&self) -> bool {
+        matches!(self, Self::PitchBend { .. })
+    }
+
+    /// Check if this is a Channel Pressure event
+    pub fn is_channel_pressure(&self) -> bool {
+        matches!(self, Self::ChannelPressure { .. })
+    }
+
+    /// Check if this is a Polyphonic Pressure event
+    pub fn is_poly_pressure(&self) -> bool {
+        matches!(self, Self::PolyPressure { .. })
+    }
+
+    /// Check if this is an MPE expression event (pitch bend, channel pressure, poly pressure, or CC 74)
+    pub fn is_mpe_expression(&self) -> bool {
+        matches!(
+            self,
+            Self::PitchBend { .. }
+                | Self::ChannelPressure { .. }
+                | Self::PolyPressure { .. }
+                | Self::ControlChange { controller, .. } if *controller == 74
+        )
+    }
+
     /// Get the MIDI channel (0-15)
     pub fn channel(&self) -> u8 {
         match self {
             Self::Note { channel, .. } => *channel,
             Self::ControlChange { channel, .. } => *channel,
+            Self::PitchBend { channel, .. } => *channel,
+            Self::ChannelPressure { channel, .. } => *channel,
+            Self::PolyPressure { channel, .. } => *channel,
         }
     }
 
@@ -71,6 +121,7 @@ impl MidiEvent {
     pub fn note(&self) -> Option<u8> {
         match self {
             Self::Note { note, .. } => Some(*note),
+            Self::PolyPressure { note, .. } => Some(*note),
             _ => None,
         }
     }
@@ -95,6 +146,16 @@ impl MidiEvent {
     pub fn value(&self) -> Option<u8> {
         match self {
             Self::ControlChange { value, .. } => Some(*value),
+            Self::ChannelPressure { value, .. } => Some(*value),
+            Self::PolyPressure { value, .. } => Some(*value),
+            _ => None,
+        }
+    }
+
+    /// Get the pitch bend value (0-16383)
+    pub fn pitch_bend_value(&self) -> Option<u16> {
+        match self {
+            Self::PitchBend { value, .. } => Some(*value),
             _ => None,
         }
     }
@@ -107,6 +168,15 @@ impl MidiEvent {
             }
             Self::ControlChange { channel, controller, value } => {
                 *channel <= 15 && *controller <= 127 && *value <= 127
+            }
+            Self::PitchBend { channel, value } => {
+                *channel <= 15 && *value <= 16383
+            }
+            Self::ChannelPressure { channel, value } => {
+                *channel <= 15 && *value <= 127
+            }
+            Self::PolyPressure { channel, note, value } => {
+                *channel <= 15 && *note <= 127 && *value <= 127
             }
         }
     }
@@ -133,6 +203,17 @@ pub struct Voice {
     pub engine: Option<Box<dyn VoiceEngine>>,
     /// Engine kind for quick comparison
     pub engine_kind: Option<EngineKind>,
+    // MPE per-voice expression state
+    /// MPE pitch bend in semitones (default 0, range ±48 for MPE, ±2 for non-MPE)
+    pub mpe_bend: f32,
+    /// MPE channel pressure (0.0-1.0)
+    pub mpe_pressure: f32,
+    /// MPE slide / CC 74 (0.0-1.0)
+    pub mpe_slide: f32,
+    /// MPE member channel this voice is assigned to (0-15, 255 if not MPE)
+    pub mpe_channel: u8,
+    /// MPE bend range in semitones (configurable, default 48 for MPE, 2 for non-MPE)
+    pub mpe_bend_range: f32,
 }
 
 impl Voice {
@@ -148,7 +229,22 @@ impl Voice {
             sustained: false,
             engine: None,
             engine_kind: None,
+            // MPE defaults
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_channel: 255, // 255 = not assigned to MPE channel
+            mpe_bend_range: 2.0, // Default non-MPE bend range ±2 semitones
         }
+    }
+
+    /// Create a new inactive voice with MPE configuration
+    pub fn new_with_mpe(mpe_enabled: bool) -> Self {
+        let mut voice = Self::new();
+        if mpe_enabled {
+            voice.mpe_bend_range = 48.0; // MPE default ±48 semitones
+        }
+        voice
     }
 
     /// Check if voice is free (not active)
@@ -167,6 +263,34 @@ impl Voice {
         self.sustained = false;
         self.engine = None;
         self.engine_kind = None;
+        // Reset MPE state
+        self.mpe_bend = 0.0;
+        self.mpe_pressure = 0.0;
+        self.mpe_slide = 0.0;
+        self.mpe_channel = 255;
+        // Keep mpe_bend_range as configured
+    }
+
+    /// Reset voice MPE expression state (called when voice is reallocated)
+    pub fn reset_mpe_state(&mut self) {
+        self.mpe_bend = 0.0;
+        self.mpe_pressure = 0.0;
+        self.mpe_slide = 0.0;
+        self.mpe_channel = 255;
+    }
+
+    /// Initialize MPE state for a new note on an MPE channel
+    pub fn init_mpe(&mut self, channel: u8, mpe_enabled: bool) {
+        if mpe_enabled && channel >= 2 && channel <= 15 {
+            self.mpe_channel = channel;
+            self.mpe_bend_range = 48.0; // MPE default ±48 semitones
+        } else {
+            self.mpe_channel = 255;
+            self.mpe_bend_range = 2.0; // Non-MPE default ±2 semitones
+        }
+        self.mpe_bend = 0.0;
+        self.mpe_pressure = 0.0;
+        self.mpe_slide = 0.0;
     }
 }
 
@@ -196,6 +320,11 @@ pub struct VoiceManager {
     current_category: ElementCategory,
     /// Sample rate for engine creation
     sample_rate: f32,
+    /// MPE mode enabled (set via RPN 6 or user setting)
+    mpe_enabled: bool,
+    /// O(1) lookup: MPE member channel (2-15) -> voice index (MAX_VOICES = no voice)
+    /// Index 0-15 maps to channels 0-15, but MPE uses channels 2-15 for member channels
+    channel_to_voice: [usize; 16],
 }
 
 impl VoiceManager {
@@ -217,6 +346,9 @@ impl VoiceManager {
         let current_element = 1;
         let current_category = ElementCategory::AlkaliMetal;
 
+        // Initialize channel-to-voice lookup (MAX_VOICES = no voice assigned)
+        let mut channel_to_voice = [MAX_VOICES; 16];
+
         Self {
             voices: [Voice::new(); MAX_VOICES],
             next_age: 0,
@@ -227,6 +359,8 @@ impl VoiceManager {
             current_element,
             current_category,
             sample_rate,
+            mpe_enabled: false,
+            channel_to_voice,
         }
     }
 
@@ -266,6 +400,25 @@ impl VoiceManager {
                 }
             } else if event.is_all_notes_off() {
                 self.all_notes_off();
+            } else if event.is_pitch_bend() {
+                if let Some(value) = event.pitch_bend_value() {
+                    self.handle_pitch_bend(channel, value);
+                }
+            } else if event.is_channel_pressure() {
+                if let Some(value) = event.value() {
+                    self.handle_channel_pressure(channel, value);
+                }
+            } else if event.is_poly_pressure() {
+                if let (Some(note), Some(value)) = (event.note(), event.value()) {
+                    self.handle_poly_pressure(channel, note, value);
+                }
+            } else if let Some(controller) = event.controller() {
+                // Handle CC 74 (slide) for MPE
+                if controller == 74 {
+                    if let Some(value) = event.value() {
+                        self.handle_slide(channel, value);
+                    }
+                }
             }
         }
     }
@@ -306,6 +459,12 @@ impl VoiceManager {
         self.voices[voice_idx].channel = channel as u8;
         self.voices[voice_idx].sustained = self.sustain_pedal[channel];
 
+        // Initialize MPE state for this voice
+        self.voices[voice_idx].init_mpe(channel as u8, self.mpe_enabled);
+
+        // Assign MPE channel mapping for O(1) lookup
+        self.assign_mpe_channel(voice_idx, channel as u8);
+
         // Create engine for this voice based on current category
         let kind = engine_for_category(self.current_category);
         self.voices[voice_idx].engine = Some(create_engine(kind, self.sample_rate, None));
@@ -330,6 +489,8 @@ impl VoiceManager {
                 if let Some(engine) = &mut self.voices[i].engine {
                     engine.note_off(64); // Default release velocity
                 }
+                // Release MPE channel assignment (but keep state for release phase)
+                // The channel mapping will be fully cleared when voice is freed
                 return;
             }
         }
@@ -402,6 +563,8 @@ impl VoiceManager {
         }
 
         if self.voices[index].active {
+            // Release MPE channel assignment
+            self.release_mpe_channel(index);
             self.voices[index].reset();
             self.free_list[self.free_count] = index;
             self.free_count += 1;
@@ -572,6 +735,135 @@ impl VoiceManager {
         }
         self.active_count = 0;
         self.sustain_pedal = [false; 16];
+        // Reset MPE state
+        self.mpe_enabled = false;
+        self.channel_to_voice = [MAX_VOICES; 16];
+    }
+
+    /// Enable or disable MPE mode
+    /// When enabled, channels 2-15 are treated as MPE member channels
+    pub fn set_mpe_enabled(&mut self, enabled: bool) {
+        self.mpe_enabled = enabled;
+        if !enabled {
+            // Clear channel mapping when disabling MPE
+            self.channel_to_voice = [MAX_VOICES; 16];
+            // Reset MPE state on all voices
+            for voice in &mut self.voices {
+                if voice.active {
+                    voice.reset_mpe_state();
+                }
+            }
+        }
+    }
+
+    /// Check if MPE mode is enabled
+    pub fn is_mpe_enabled(&self) -> bool {
+        self.mpe_enabled
+    }
+
+    /// Handle MPE Pitch Bend event
+    /// Maps channel to voice and updates bend in semitones
+    fn handle_pitch_bend(&mut self, channel: usize, value: u16) {
+        if !self.mpe_enabled || channel < 2 || channel > 15 {
+            return; // Ignore in non-MPE mode or on master channel (0) / reserved (1)
+        }
+
+        let voice_idx = self.channel_to_voice[channel];
+        if voice_idx >= MAX_VOICES {
+            return; // No voice assigned to this channel
+        }
+
+        // Convert 14-bit pitch bend (0-16383) to semitones
+        // Center (8192) = 0 semitones
+        // Range: ±mpe_bend_range semitones
+        let voice = &mut self.voices[voice_idx];
+        let center = 8192.0;
+        let range = voice.mpe_bend_range;
+        let bend_semitones = ((value as f32 - center) / center) * range;
+        voice.mpe_bend = bend_semitones.clamp(-range, range);
+    }
+
+    /// Handle MPE Channel Pressure event
+    /// Maps channel to voice and updates pressure (0.0-1.0)
+    fn handle_channel_pressure(&mut self, channel: usize, value: u8) {
+        if !self.mpe_enabled || channel < 2 || channel > 15 {
+            return;
+        }
+
+        let voice_idx = self.channel_to_voice[channel];
+        if voice_idx >= MAX_VOICES {
+            return;
+        }
+
+        let voice = &mut self.voices[voice_idx];
+        voice.mpe_pressure = (value as f32 / 127.0).clamp(0.0, 1.0);
+    }
+
+    /// Handle MPE Polyphonic Pressure event
+    /// Maps (channel, note) to voice and updates pressure (0.0-1.0)
+    fn handle_poly_pressure(&mut self, channel: usize, note: u8, value: u8) {
+        if !self.mpe_enabled || channel < 2 || channel > 15 {
+            return;
+        }
+
+        // Find voice by channel AND note (for poly pressure)
+        for i in 0..MAX_VOICES {
+            let voice = &mut self.voices[i];
+            if voice.active && voice.channel == channel as u8 && voice.note == note {
+                voice.mpe_pressure = (value as f32 / 127.0).clamp(0.0, 1.0);
+                return;
+            }
+        }
+    }
+
+    /// Handle MPE Slide (CC 74) event
+    /// Maps channel to voice and updates slide (0.0-1.0)
+    fn handle_slide(&mut self, channel: usize, value: u8) {
+        if !self.mpe_enabled || channel < 2 || channel > 15 {
+            return;
+        }
+
+        let voice_idx = self.channel_to_voice[channel];
+        if voice_idx >= MAX_VOICES {
+            return;
+        }
+
+        let voice = &mut self.voices[voice_idx];
+        voice.mpe_slide = (value as f32 / 127.0).clamp(0.0, 1.0);
+    }
+
+    /// Assign a voice to an MPE member channel (O(1) lookup)
+    fn assign_mpe_channel(&mut self, voice_idx: usize, channel: u8) {
+        if self.mpe_enabled && channel >= 2 && channel <= 15 {
+            self.channel_to_voice[channel as usize] = voice_idx;
+        }
+    }
+
+    /// Release MPE channel assignment for a voice
+    fn release_mpe_channel(&mut self, voice_idx: usize) {
+        if voice_idx >= MAX_VOICES {
+            return;
+        }
+        let channel = self.voices[voice_idx].mpe_channel;
+        if channel >= 2 && channel <= 15 {
+            // Only clear if this voice is still the one assigned
+            if self.channel_to_voice[channel as usize] == voice_idx {
+                self.channel_to_voice[channel as usize] = MAX_VOICES;
+            }
+        }
+    }
+
+    /// Find voice index by MPE channel (O(1) lookup)
+    pub fn find_voice_by_mpe_channel(&self, channel: u8) -> Option<usize> {
+        if channel < 2 || channel > 15 {
+            return None;
+        }
+        let idx = self.channel_to_voice[channel as usize];
+        if idx < MAX_VOICES && self.voices[idx].active {
+            Some(idx)
+        } else {
+            None
+        }
     }
 }
 

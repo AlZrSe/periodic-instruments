@@ -713,7 +713,12 @@ impl MidiCCBinding {
             5 => "Radiance",
             _ => "Unknown",
         };
-        format!("Ch {} CC {} → {}", self.channel + 1, self.controller, param_name)
+        format!(
+            "Ch {} CC {} → {}",
+            self.channel + 1,
+            self.controller,
+            param_name
+        )
     }
 }
 
@@ -751,9 +756,7 @@ mod serde_arrays {
     {
         let vec = Vec::<u8>::deserialize(deserializer)?;
         if vec.len() != 2048 {
-            return Err(serde::de::Error::custom(
-                "Expected array of length 2048",
-            ));
+            return Err(serde::de::Error::custom("Expected array of length 2048"));
         }
         let mut arr = [0u8; 2048];
         arr.copy_from_slice(&vec);
@@ -831,7 +834,12 @@ impl MidiLearnBindings {
             return removed;
         }
         let target = param_index as u8 + 1;
-        for (key, binding) in self.bindings.iter_mut().enumerate().take(Self::MAX_BINDINGS) {
+        for (key, binding) in self
+            .bindings
+            .iter_mut()
+            .enumerate()
+            .take(Self::MAX_BINDINGS)
+        {
             if *binding == target {
                 let channel = (key / 128) as u8;
                 let controller = (key % 128) as u8;
@@ -849,7 +857,12 @@ impl MidiLearnBindings {
     /// Clear all bindings
     pub fn clear_all(&mut self) -> Vec<MidiCCBinding> {
         let mut removed = Vec::with_capacity(Self::MAX_BINDINGS);
-        for (key, binding) in self.bindings.iter_mut().enumerate().take(Self::MAX_BINDINGS) {
+        for (key, binding) in self
+            .bindings
+            .iter_mut()
+            .enumerate()
+            .take(Self::MAX_BINDINGS)
+        {
             let param_plus_one = *binding;
             if param_plus_one > 0 {
                 let channel = (key / 128) as u8;
@@ -1061,7 +1074,10 @@ mod midi_learn_tests {
         assert!(bindings.get_binding(0, 1).is_none());
         assert!(bindings.get_binding(0, 74).is_none());
         // Parameter 2 binding should remain
-        assert_eq!(bindings.get_binding(1, 11), Some(MidiCCBinding::new(1, 11, 2).unwrap()));
+        assert_eq!(
+            bindings.get_binding(1, 11),
+            Some(MidiCCBinding::new(1, 11, 2).unwrap())
+        );
     }
 
     #[test]
@@ -1095,7 +1111,10 @@ mod midi_learn_tests {
         let binding = state.capture_cc(0, 74, &mut bindings);
         assert_eq!(binding, Some(MidiCCBinding::new(0, 74, 2).unwrap()));
         assert!(!state.is_learning(2)); // Auto-exited
-        assert_eq!(bindings.get_binding(0, 74), Some(MidiCCBinding::new(0, 74, 2).unwrap()));
+        assert_eq!(
+            bindings.get_binding(0, 74),
+            Some(MidiCCBinding::new(0, 74, 2).unwrap())
+        );
 
         // Cancel learn
         state.activate_learn(1);
@@ -1106,7 +1125,7 @@ mod midi_learn_tests {
     #[test]
     fn test_scale_cc_to_normalized() {
         assert!((scale_cc_to_normalized(0) - 0.0).abs() < f32::EPSILON);
-        assert!((scale_cc_to_normalized(63) - 63.0/127.0).abs() < 0.001);
+        assert!((scale_cc_to_normalized(63) - 63.0 / 127.0).abs() < 0.001);
         assert!((scale_cc_to_normalized(127) - 1.0).abs() < f32::EPSILON);
     }
 
@@ -1127,11 +1146,11 @@ mod midi_learn_tests {
 
     #[test]
     fn test_quantize_element_selector() {
-        assert_eq!(quantize_element_selector(0.0), 1);   // H
-        assert_eq!(quantize_element_selector(1.0/93.0), 2); // He
-        assert_eq!(quantize_element_selector(0.5), 48);   // Cd (approx middle)
-        assert_eq!(quantize_element_selector(1.0), 94);   // Pu
-        // Clamping
+        assert_eq!(quantize_element_selector(0.0), 1); // H
+        assert_eq!(quantize_element_selector(1.0 / 93.0), 2); // He
+        assert_eq!(quantize_element_selector(0.5), 48); // Cd (approx middle)
+        assert_eq!(quantize_element_selector(1.0), 94); // Pu
+                                                        // Clamping
         assert_eq!(quantize_element_selector(-0.1), 1);
         assert_eq!(quantize_element_selector(1.1), 94);
     }

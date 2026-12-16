@@ -30,6 +30,15 @@ pub struct SubtractiveEngine {
     active: bool,
     /// Whether in release phase
     in_release: bool,
+    // MPE per-voice expression state
+    /// MPE pitch bend in semitones
+    mpe_bend: f32,
+    /// MPE channel pressure (0.0-1.0)
+    mpe_pressure: f32,
+    /// MPE slide / CC 74 (0.0-1.0)
+    mpe_slide: f32,
+    /// MPE bend range in semitones
+    mpe_bend_range: f32,
 }
 
 impl SubtractiveEngine {
@@ -44,6 +53,11 @@ impl SubtractiveEngine {
             velocity: 1.0,
             active: false,
             in_release: false,
+            // MPE defaults
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0,
         }
     }
 
@@ -82,11 +96,29 @@ impl VoiceEngine for SubtractiveEngine {
             return;
         }
 
+        // Update MPE state from VoiceParams (per-voice, per-block)
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
+
         // Update parameters (smoothed macros from VoiceParams)
         self.update_params(params);
 
         // Master gain from params
         let master_gain = params.master_gain;
+
+        // Compute pitch bend frequency multiplier
+        // bend in semitones -> frequency ratio = 2^(bend/12)
+        let bend_ratio = 2.0_f32.powf(self.mpe_bend / 12.0);
+
+        // Compute pressure gain multiplier (pressure adds to velocity)
+        // pressure 0.0-1.0 maps to gain multiplier 1.0-2.0
+        let pressure_gain = 1.0 + self.mpe_pressure;
+
+        // Compute slide filter modulation
+        // slide 0.0-1.0 adds up to +2 octaves to cutoff
+        let slide_cutoff_mult = 2.0_f32.powf(self.mpe_slide * 2.0);
 
         // Render mono and write stereo (L=R for now)
         for i in 0..block_size {
@@ -104,14 +136,23 @@ impl VoiceEngine for SubtractiveEngine {
                 break;
             }
 
+            // Apply pitch bend to oscillator frequency
+            let bent_freq = self.note_freq * bend_ratio;
+            self.oscillator.set_frequency(bent_freq, self.sample_rate);
+
             // Oscillator sample
             let osc_sample = self.oscillator.next_sample();
+
+            // Apply slide to filter cutoff
+            let base_cutoff = params.effective_cutoff();
+            let slide_cutoff = (base_cutoff * slide_cutoff_mult).clamp(20.0, 20000.0);
+            self.filter.set_cutoff(slide_cutoff, self.sample_rate);
 
             // Filter
             let filtered = self.filter.process_sample(osc_sample);
 
-            // Apply envelope and velocity
-            let sample = filtered * env * self.velocity * master_gain;
+            // Apply envelope, velocity, pressure, and master gain
+            let sample = filtered * env * self.velocity * pressure_gain * master_gain;
 
             // Write stereo (interleaved: L, R, L, R...)
             let idx = i * 2;
@@ -127,6 +168,12 @@ impl VoiceEngine for SubtractiveEngine {
         self.velocity = velocity as f32 / 127.0;
         self.active = true;
         self.in_release = false;
+
+        // Initialize MPE state from VoiceParams
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
 
         // Update params for new note
         self.update_params(params);

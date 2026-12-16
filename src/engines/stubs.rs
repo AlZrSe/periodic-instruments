@@ -12,6 +12,11 @@ use crate::core::patch::Patch;
 pub struct WavetableEngine {
     sample_rate: f32,
     active: bool,
+    // MPE state (stored but not used in stub)
+    mpe_bend: f32,
+    mpe_pressure: f32,
+    mpe_slide: f32,
+    mpe_bend_range: f32,
 }
 
 impl WavetableEngine {
@@ -21,12 +26,22 @@ impl WavetableEngine {
         Self {
             sample_rate,
             active: false,
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0,
         }
     }
 }
 
 impl VoiceEngine for WavetableEngine {
-    fn render_block(&mut self, output: &mut [f32], _params: &VoiceParams, _block_size: usize) {
+    fn render_block(&mut self, output: &mut [f32], params: &VoiceParams, _block_size: usize) {
+        // Update MPE state (stored but not used in stub)
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
+
         // Return silence
         output.fill(0.0);
         #[cfg(debug_assertions)]
@@ -35,8 +50,13 @@ impl VoiceEngine for WavetableEngine {
         }
     }
 
-    fn note_on(&mut self, _note: u8, _velocity: u8, _params: &VoiceParams) {
+    fn note_on(&mut self, _note: u8, _velocity: u8, params: &VoiceParams) {
         self.active = true;
+        // Initialize MPE state
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
         #[cfg(debug_assertions)]
         eprintln!("[stub] WavetableEngine.note_on");
     }
@@ -61,6 +81,11 @@ impl VoiceEngine for WavetableEngine {
 pub struct GranularEngine {
     sample_rate: f32,
     active: bool,
+    // MPE state (stored but not used in stub)
+    mpe_bend: f32,
+    mpe_pressure: f32,
+    mpe_slide: f32,
+    mpe_bend_range: f32,
 }
 
 impl GranularEngine {
@@ -70,12 +95,22 @@ impl GranularEngine {
         Self {
             sample_rate,
             active: false,
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0,
         }
     }
 }
 
 impl VoiceEngine for GranularEngine {
-    fn render_block(&mut self, output: &mut [f32], _params: &VoiceParams, _block_size: usize) {
+    fn render_block(&mut self, output: &mut [f32], params: &VoiceParams, _block_size: usize) {
+        // Update MPE state (stored but not used in stub)
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
+
         output.fill(0.0);
         #[cfg(debug_assertions)]
         if self.active {
@@ -83,8 +118,13 @@ impl VoiceEngine for GranularEngine {
         }
     }
 
-    fn note_on(&mut self, _note: u8, _velocity: u8, _params: &VoiceParams) {
+    fn note_on(&mut self, _note: u8, _velocity: u8, params: &VoiceParams) {
         self.active = true;
+        // Initialize MPE state
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
         #[cfg(debug_assertions)]
         eprintln!("[stub] GranularEngine.note_on");
     }
@@ -109,6 +149,11 @@ impl VoiceEngine for GranularEngine {
 pub struct PhysicalModelingEngine {
     sample_rate: f32,
     active: bool,
+    // MPE state (stored but not used in stub)
+    mpe_bend: f32,
+    mpe_pressure: f32,
+    mpe_slide: f32,
+    mpe_bend_range: f32,
 }
 
 impl PhysicalModelingEngine {
@@ -121,12 +166,22 @@ impl PhysicalModelingEngine {
         Self {
             sample_rate,
             active: false,
+            mpe_bend: 0.0,
+            mpe_pressure: 0.0,
+            mpe_slide: 0.0,
+            mpe_bend_range: 2.0,
         }
     }
 }
 
 impl VoiceEngine for PhysicalModelingEngine {
-    fn render_block(&mut self, output: &mut [f32], _params: &VoiceParams, _block_size: usize) {
+    fn render_block(&mut self, output: &mut [f32], params: &VoiceParams, _block_size: usize) {
+        // Update MPE state (stored but not used in stub)
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
+
         output.fill(0.0);
         #[cfg(debug_assertions)]
         if self.active {
@@ -134,8 +189,13 @@ impl VoiceEngine for PhysicalModelingEngine {
         }
     }
 
-    fn note_on(&mut self, _note: u8, _velocity: u8, _params: &VoiceParams) {
+    fn note_on(&mut self, _note: u8, _velocity: u8, params: &VoiceParams) {
         self.active = true;
+        // Initialize MPE state
+        self.mpe_bend = params.mpe_bend;
+        self.mpe_pressure = params.mpe_pressure;
+        self.mpe_slide = params.mpe_slide;
+        self.mpe_bend_range = params.mpe_bend_range;
         #[cfg(debug_assertions)]
         eprintln!("[stub] PhysicalModelingEngine.note_on");
     }
