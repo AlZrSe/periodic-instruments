@@ -1008,4 +1008,12 @@ mod tests {
         );
 
         assert_eq!(preset.patch.name, "Gold Pad");
-        assert_eq!(preset.pat
+        assert_eq!(preset.patch.element_atomic_number, 79);
+        assert_eq!(preset.patch.hydrogen_dual_mode, false);
+        assert_eq!(preset.patch.macro_knobs.mass, 0.3);
+        assert_eq!(preset.patch.macro_knobs.reactivity, 0.7);
+        assert_eq!(preset.patch.macro_knobs.state, 0.2);
+        assert_eq!(preset.patch.macro_knobs.radiance, 0.8);
+        assert_eq!(preset.patch.get_engine_kind(), Some(EngineKind::Subtractive));
+    }
+}
