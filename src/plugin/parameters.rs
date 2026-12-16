@@ -1155,3 +1155,240 @@ mod midi_learn_tests {
         assert_eq!(quantize_element_selector(1.1), 94);
     }
 }
+
+// ============================================================================
+// VST3 Program List Support
+// ============================================================================
+
+use crate::elements::factory::ElementCategory as GroupCategory;
+use crate::elements::registry::ElementRegistry;
+use crate::presets::model::{PresetIndex, PresetMetadata};
+
+/// VST3 Program List for Periodic Instruments
+///
+/// Maps VST3 program numbers (1-based) to presets:
+/// - Programs 1–94: Factory presets (Hydrogen through Plutonium)
+/// - Programs 95+: User presets (in alphabetical order by name)
+#[derive(Debug, Clone, Default)]
+pub struct ProgramList {
+    /// Program names for host display (1-based index = program number - 1)
+    program_names: Vec<String>,
+    /// Mapping from program index (0-based) to (file_name, is_factory)
+    program_map: Vec<(String, bool)>,
+}
+
+impl ProgramList {
+    /// Create a new program list from the preset index
+    pub fn from_index(index: &PresetIndex) -> Self {
+        let mut program_names = Vec::new();
+        let mut program_map = Vec::new();
+
+        // Factory presets 1–94 (programs 1–94)
+        for z in 1..=94 {
+            if let Some(spec) = ElementRegistry::get(z) {
+                let name = format!("{} Default", spec.name);
+                program_names.push(name);
+                program_map.push((format!("factory_{:03}.json", z), true));
+            }
+        }
+
+        // User presets (programs 95+)
+        let mut user_entries = index.filter_by_factory(false);
+        // Sort user presets by name for stable ordering
+        user_entries.sort_by(|a, b| a.metadata.name.cmp(&b.metadata.name));
+
+        for entry in user_entries {
+            program_names.push(entry.metadata.name.clone());
+            program_map.push((entry.file_name.clone(), false));
+        }
+
+        Self {
+            program_names,
+            program_map,
+        }
+    }
+
+    /// Create an empty program list (factory presets only)
+    pub fn factory_only() -> Self {
+        let index = crate::presets::factory::build_factory_index();
+        Self::from_index(&index)
+    }
+
+    /// Get total number of programs
+    pub fn count(&self) -> usize {
+        self.program_names.len()
+    }
+
+    /// Get program name by 1-based program number (VST3 convention)
+    /// Returns None if program number is out of range
+    pub fn get_name(&self, program_number: usize) -> Option<&str> {
+        // VST3 uses 1-based program numbers
+        if program_number == 0 || program_number > self.program_names.len() {
+            return None;
+        }
+        Some(&self.program_names[program_number - 1])
+    }
+
+    /// Get program info by 1-based program number
+    /// Returns (display_name, file_name, is_factory)
+    pub fn get_program_info(&self, program_number: usize) -> Option<(&str, &str, bool)> {
+        if program_number == 0 || program_number > self.program_map.len() {
+            return None;
+        }
+        let (file_name, is_factory) = &self.program_map[program_number - 1];
+        let name = &self.program_names[program_number - 1];
+        Some((name, file_name, *is_factory))
+    }
+
+    /// Get current program number (1-based) for a given file name and factory flag
+    pub fn find_program_number(&self, file_name: &str, is_factory: bool) -> Option<usize> {
+        self.program_map
+            .iter()
+            .position(|(fn_, if_)| fn_ == file_name && *if_ == is_factory)
+            .map(|i| i + 1) // 1-based
+    }
+
+    /// Refresh from index (call when presets change)
+    pub fn refresh(&mut self, index: &PresetIndex) {
+        *self = Self::from_index(index);
+    }
+
+    /// Get the factory preset count (always 94)
+    pub fn factory_count(&self) -> usize {
+        94
+    }
+
+    /// Check if a program number corresponds to a factory preset
+    pub fn is_factory_program(&self, program_number: usize) -> bool {
+        program_number > 0 && program_number <= 94 && program_number <= self.program_map.len()
+    }
+
+    /// Get all program names as a slice (for host enumeration)
+    pub fn all_names(&self) -> &[String] {
+        &self.program_names
+    }
+}
+
+/// Program change event for lock-free queue
+#[derive(Debug, Clone, Copy)]
+pub struct ProgramChangeEvent {
+    /// 1-based program number (VST3 convention)
+    pub program_number: usize,
+}
+
+impl ProgramChangeEvent {
+    pub fn new(program_number: usize) -> Self {
+        Self { program_number }
+    }
+}
+
+#[cfg(test)]
+mod program_list_tests {
+    use super::*;
+    use crate::presets::factory;
+
+    #[test]
+    fn test_program_list_factory_presets() {
+        let index = factory::build_factory_index();
+        let program_list = ProgramList::from_index(&index);
+
+        // Should have 94 factory programs
+        assert_eq!(program_list.count(), 94);
+        assert_eq!(program_list.factory_count(), 94);
+
+        // Check first program (Hydrogen)
+        let name = program_list.get_name(1).unwrap();
+        assert_eq!(name, "Hydrogen Default");
+
+        // Check last factory program (Plutonium)
+        let name = program_list.get_name(94).unwrap();
+        assert_eq!(name, "Plutonium Default");
+
+        // Program 95 doesn't exist (no user presets)
+        assert!(program_list.get_name(95).is_none());
+    }
+
+    #[test]
+    fn test_program_list_with_user_presets() {
+        let mut index = factory::build_factory_index();
+
+        // Add a mock user preset entry
+        let spec = ElementRegistry::get(26).unwrap();
+        let entry = crate::presets::model::PresetIndexEntry {
+            file_name: "my_preset.json".to_string(),
+            metadata: PresetMetadata::from_patch(
+                &factory::get_factory_preset(26).unwrap().patch,
+                &spec,
+                false,
+            ),
+            schema_version: 1,
+        };
+        index.upsert(entry);
+
+        let program_list = ProgramList::from_index(&index);
+
+        // Should have 95 programs (94 factory + 1 user)
+        assert_eq!(program_list.count(), 95);
+
+        // Program 95 should be the user preset
+        let name = program_list.get_name(95).unwrap();
+        assert_eq!(name, "Iron Default"); // From factory preset name
+
+        let info = program_list.get_program_info(95).unwrap();
+        assert_eq!(info.0, "Iron Default");
+        assert_eq!(info.1, "my_preset.json");
+        assert!(!info.2); // Not factory
+    }
+
+    #[test]
+    fn test_program_list_find_program_number() {
+        let index = factory::build_factory_index();
+        let program_list = ProgramList::from_index(&index);
+
+        // Find factory preset
+        let prog = program_list.find_program_number("factory_026.json", true);
+        assert_eq!(prog, Some(26)); // Iron is atomic number 26
+
+        let prog = program_list.find_program_number("factory_001.json", true);
+        assert_eq!(prog, Some(1)); // Hydrogen
+
+        let prog = program_list.find_program_number("factory_094.json", true);
+        assert_eq!(prog, Some(94)); // Plutonium
+
+        // Not found
+        assert!(program_list.find_program_number("nonexistent.json", true).is_none());
+        assert!(program_list.find_program_number("factory_026.json", false).is_none());
+    }
+
+    #[test]
+    fn test_program_list_factory_only() {
+        let program_list = ProgramList::factory_only();
+        assert_eq!(program_list.count(), 94);
+        assert_eq!(program_list.get_name(1), Some("Hydrogen Default"));
+        assert_eq!(program_list.get_name(94), Some("Plutonium Default"));
+    }
+
+    #[test]
+    fn test_program_list_is_factory_program() {
+        let index = factory::build_factory_index();
+        let program_list = ProgramList::from_index(&index);
+
+        assert!(program_list.is_factory_program(1));
+        assert!(program_list.is_factory_program(50));
+        assert!(program_list.is_factory_program(94));
+        assert!(!program_list.is_factory_program(0));
+        assert!(!program_list.is_factory_program(95));
+        assert!(!program_list.is_factory_program(100));
+    }
+
+    #[test]
+    fn test_program_list_all_names() {
+        let index = factory::build_factory_index();
+        let program_list = ProgramList::from_index(&index);
+
+        let names = program_list.all_names();
+        assert_eq!(names.len(), 94);
+        assert_eq!(names[0], "Hydrogen Default");
+        assert_eq!(names[93], "Plutonium Default");
+    }
+}

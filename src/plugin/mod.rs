@@ -6,19 +6,25 @@
 //! - Audio processing (allocation-free)
 //! - GUI editor via VSTGUI4 for cross-platform embedded windowing
 
-pub mod editor_vstgui;
 pub mod ffi;
 pub mod parameters;
 pub mod processor;
+
+#[cfg(not(feature = "headless"))]
+pub mod editor_vstgui;
 
 // Re-export processor for external use
 pub use processor::PeriodicInstrumentsProcessor;
 
 use crate::core::voice_manager::MidiEvent;
+#[cfg(not(feature = "headless"))]
 use crate::plugin::editor_vstgui::VstguiEditor;
+#[cfg(not(feature = "headless"))]
 use crate::ui::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
 use crossbeam_channel::Sender;
+#[cfg(not(feature = "headless"))]
 use nice_plug::context::gui::GuiContext;
+#[cfg(not(feature = "headless"))]
 use nice_plug::editor::dpi::PhysicalSize;
 use nice_plug::prelude::*;
 use nice_plug::wrapper::vst3::Vst3Plugin;
@@ -86,7 +92,12 @@ impl Plugin for PeriodicInstrumentsPlugin {
     }];
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const MIDI_OUTPUT: MidiConfig = MidiConfig::None;
+
+    #[cfg(not(feature = "headless"))]
     type Editor = VstguiEditor;
+    #[cfg(feature = "headless")]
+    type Editor = ();
+
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -94,12 +105,18 @@ impl Plugin for PeriodicInstrumentsPlugin {
         self.params.clone() as Arc<dyn Params>
     }
 
+    #[cfg(not(feature = "headless"))]
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
         Some(VstguiEditor::new(
             self.params.clone(),
             self.param_values.clone(),
             self.param_sender.clone(),
         ))
+    }
+
+    #[cfg(feature = "headless")]
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        None
     }
 
     fn activate(

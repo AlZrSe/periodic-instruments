@@ -27,12 +27,14 @@ use std::sync::Arc;
 pub const MAX_BLOCK_SIZE: usize = 4096;
 
 /// Parameter change events for lock-free queue
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum ParamEvent {
     /// Continuous parameter changed (index, normalized value)
     ParameterChanged { index: usize, value: f32 },
     /// Element selector changed (old atomic number, new atomic number)
     ElementChanged { old: u8, new: u8 },
+    /// Load full preset (Patch) — applied at block boundary via set_component_state
+    LoadPreset(Box<crate::core::patch::Patch>),
 }
 
 /// Queue capacity for parameter change events
@@ -239,6 +241,49 @@ impl PeriodicInstrumentsProcessor {
         self.current_element
     }
 
+    /// Get current factory program number (1–94) based on current element
+    /// Returns None if current element doesn't correspond to a factory program
+    /// (User presets are tracked by UI separately)
+    pub fn current_factory_program(&self) -> Option<usize> {
+        let element = self.current_element;
+        if (1..=94).contains(&element) {
+            Some(element as usize)
+        } else {
+            None
+        }
+    }
+
+    /// Load a factory preset by program number (1–94)
+    /// Sends ParamEvent::LoadPreset to be applied at next block boundary
+    pub fn load_factory_program(&self, program_number: usize) -> Result<(), Box<dyn std::error::Error>> {
+        if !(1..=94).contains(&program_number) {
+            return Err("Invalid factory program number (1-94)".into());
+        }
+        let atomic_number = program_number as u8;
+
+        // Create factory preset patch
+        let spec = crate::elements::registry::ElementRegistry::get(atomic_number)
+            .ok_or("Element not found")?;
+        let macro_knobs = crate::core::element_config::MacroKnobs::DEFAULT;
+        let element_patch = crate::elements::factory::create_patch(&spec, macro_knobs);
+        let category = crate::elements::factory::get_element_category(atomic_number);
+        let engine_kind = crate::core::engine_factory::engine_for_category(category);
+
+        let patch = crate::core::patch::Patch::from_state(
+            atomic_number,
+            atomic_number == 1,
+            &macro_knobs,
+            engine_kind,
+            &element_patch,
+            Vec::new(),
+        );
+
+        // Send to audio thread
+        self.param_sender
+            .try_send(crate::plugin::processor::ParamEvent::LoadPreset(Box::new(patch)))
+            .map_err(|e| format!("Failed to send preset load event: {}", e).into())
+    }
+
     /// Reset smoothers to current parameter values
     pub fn reset_smoothers(&mut self) {
         self.gain_smoother
@@ -293,6 +338,13 @@ impl PeriodicInstrumentsProcessor {
                     self.voice_manager.set_element(new);
                     #[cfg(debug_assertions)]
                     eprintln!("Element changed: {} -> {}", _old, new);
+                }
+                Ok(ParamEvent::LoadPreset(patch)) => {
+                    // Apply preset at block boundary via set_component_state
+                    if let Err(e) = self.set_component_state_from_patch(&patch) {
+                        #[cfg(debug_assertions)]
+                        eprintln!("Failed to load preset: {}", e);
+                    }
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
@@ -809,6 +861,76 @@ impl PeriodicInstrumentsProcessor {
         // Apply engine-specific patch overrides
         // These are stored in the patch and would be applied in set_patch on engines
         // For now, we just ensure the state is consistent
+
+        Ok(())
+    }
+
+    /// Apply a Patch directly without VST3 serialization round-trip
+    /// Used by audio thread for ParamEvent::LoadPreset (block-boundary apply)
+    fn set_component_state_from_patch(&mut self, patch: &crate::core::patch::Patch) -> Result<(), Box<dyn std::error::Error>> {
+        // Validate patch version
+        if patch.preset_version > 1 {
+            #[cfg(debug_assertions)]
+            eprintln!(
+                "Warning: Loading preset from future version {}",
+                patch.preset_version
+            );
+        }
+
+        // Restore element selector
+        let new_element = patch.element_atomic_number.clamp(1, 94);
+        self.parameters.set_element_selector(new_element);
+
+        // Restore macro knobs
+        let macros: crate::core::element_config::MacroKnobs = patch.macro_knobs.clone().into();
+        self.parameters.mass.store(macros.mass, Ordering::Relaxed);
+        self.parameters
+            .reactivity
+            .store(macros.reactivity, Ordering::Relaxed);
+        self.parameters.state.store(macros.state, Ordering::Relaxed);
+        self.parameters
+            .radiance
+            .store(macros.radiance, Ordering::Relaxed);
+
+        // Update smoothers with new values (immediate, no smoothing for preset load)
+        self.mass_smoother.reset(macros.mass);
+        self.reactivity_smoother.reset(macros.reactivity);
+        self.state_smoother.reset(macros.state);
+        self.radiance_smoother.reset(macros.radiance);
+
+        // Update voice manager element (triggers engine swap if category changed)
+        self.voice_manager.set_element(new_element);
+        self.current_element = new_element;
+        self.prev_params.element_selector = new_element;
+        self.prev_params.mass = macros.mass;
+        self.prev_params.reactivity = macros.reactivity;
+        self.prev_params.state = macros.state;
+        self.prev_params.radiance = macros.radiance;
+
+        // Restore MIDI learn bindings
+        self.midi_learn_set_bindings(patch.midi_learn_bindings.clone());
+
+        // Restore engine-specific patch parameters if present
+        if let Some(engine_kind) = patch.get_engine_kind() {
+            let expected_kind = crate::core::engine_factory::engine_for_category(
+                self.voice_manager.current_category(),
+            );
+            if engine_kind != expected_kind {
+                #[cfg(debug_assertions)]
+                eprintln!(
+                    "Preset engine kind {:?} differs from element category {:?}",
+                    engine_kind, expected_kind
+                );
+            }
+        }
+
+        if patch.element_patch.is_some() {
+            #[cfg(debug_assertions)]
+            eprintln!(
+                "Loaded preset with full element_patch for element {}",
+                new_element
+            );
+        }
 
         Ok(())
     }

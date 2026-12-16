@@ -3,42 +3,69 @@
 //! This module replaces the Win32 fallback editor with a proper VSTGUI4-based
 //! editor that works on Windows, macOS, and Linux.
 
+#[cfg(not(feature = "headless"))]
 use crate::plugin::ffi;
+#[cfg(not(feature = "headless"))]
 use crate::plugin::parameters::ParameterValues;
+#[cfg(not(feature = "headless"))]
 use crate::plugin::parameters::PeriodicInstrumentsParams;
+#[cfg(not(feature = "headless"))]
 use crate::plugin::processor::ParamEvent;
+#[cfg(not(feature = "headless"))]
 use crate::ui::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
+#[cfg(not(feature = "headless"))]
 use crossbeam_channel::Sender;
+#[cfg(not(feature = "headless"))]
 use nice_plug::context::gui::GuiContext;
-use nice_plug::editor::{EditorHandle, HostMethods, SpawnedEditor};
+#[cfg(not(feature = "headless"))]
+use nice_plug::editor::{Editor, EditorHandle, HostMethods, ParentWindowHandle, SpawnedEditor};
+#[cfg(not(feature = "headless"))]
 use nice_plug::prelude::*;
+#[cfg(not(feature = "headless"))]
 use raw_window_handle::{HasRawWindowHandle, RawWindowHandle};
+#[cfg(not(feature = "headless"))]
 use std::sync::Arc;
 
+#[cfg(not(feature = "headless"))]
 /// Handle to the spawned VSTGUI editor window
 pub struct VstguiEditorHandle;
 
+#[cfg(not(feature = "headless"))]
+impl VstguiEditorHandle {
+    /// Create a new VSTGUI editor handle
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+#[cfg(not(feature = "headless"))]
 #[derive(Debug)]
 pub struct VstguiEditorError(String);
 
+#[cfg(not(feature = "headless"))]
 impl std::fmt::Display for VstguiEditorError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.0)
     }
 }
+
+#[cfg(not(feature = "headless"))]
 impl std::error::Error for VstguiEditorError {}
 
+#[cfg(not(feature = "headless"))]
 /// Editor window wrapper
 pub struct VstguiEditorWindow {
     editor_handle: usize,
 }
 
+#[cfg(not(feature = "headless"))]
 impl VstguiEditorWindow {
     pub fn new(editor_handle: usize) -> Self {
         Self { editor_handle }
     }
 }
 
+#[cfg(not(feature = "headless"))]
 impl Drop for VstguiEditorWindow {
     fn drop(&mut self) {
         if self.editor_handle != 0 {
@@ -49,6 +76,7 @@ impl Drop for VstguiEditorWindow {
     }
 }
 
+#[cfg(not(feature = "headless"))]
 impl EditorHandle for VstguiEditorHandle {
     type Window = VstguiEditorWindow;
     type Error = VstguiEditorError;
@@ -97,6 +125,7 @@ impl EditorHandle for VstguiEditorHandle {
     }
 }
 
+#[cfg(not(feature = "headless"))]
 /// VSTGUI Editor wrapper for nice-plug
 pub struct VstguiEditor {
     params: Arc<PeriodicInstrumentsParams>,
@@ -104,6 +133,7 @@ pub struct VstguiEditor {
     param_sender: Sender<ParamEvent>,
 }
 
+#[cfg(not(feature = "headless"))]
 impl VstguiEditor {
     pub fn new(
         params: Arc<PeriodicInstrumentsParams>,
@@ -120,6 +150,7 @@ impl VstguiEditor {
     }
 }
 
+#[cfg(not(feature = "headless"))]
 impl Editor for VstguiEditor {
     type Handle = VstguiEditorHandle;
 
