@@ -116,7 +116,9 @@ template<typename T>
 using VSTGUIUniquePtr = std::unique_ptr<T, VSTGUICustomDeleter<T>>;
 
 // Main editor class - uses composition instead of inheriting from CFrame
-class PeriodicInstrumentsEditor final : public VSTGUI::IControlListener, public VSTGUI::VSTGUIEditorInterface {
+class PeriodicInstrumentsEditor final : public VSTGUI::IControlListener, 
+                                         public VSTGUI::VSTGUIEditorInterface,
+                                         public PresetBrowserView::IPresetBrowserDelegate {
 public:
     // Get current view size
     VSTGUI::CRect getViewSize() const { return VSTGUI::CRect(0, 0, config.width, config.height); }
@@ -176,6 +178,16 @@ public:
     bool beforeSizeChange(const VSTGUI::CRect& newSize, const VSTGUI::CRect& oldSize) override;
     VSTGUI::CFrame* getFrame() const override;
 
+    // IPresetBrowserDelegate implementation
+    void onPresetSelected(const PresetBrowserView::PresetEntry& entry, int index) override;
+    void onPresetLoadRequested(const PresetBrowserView::PresetEntry& entry, int index) override;
+    void onSavePresetRequested() override;
+    void onDeletePresetRequested(const std::string& fileName) override;
+    void onRenamePresetRequested(const std::string& oldFileName, const std::string& newName) override;
+    void onDuplicatePresetRequested(const std::string& fileName, const std::string& newName) override;
+    void onFilterChanged(const PresetBrowserView::BrowserFilter& filter) override;
+    void onSearchQueryChanged(const std::string& query) override;
+
 public:
     // Constructor
     explicit PeriodicInstrumentsEditor(const EditorConfig& config);
@@ -207,6 +219,12 @@ public:
     
     // Focus management
     void updateFocusChain();
+    
+    // Preset browser helpers
+    void refreshPresetBrowser();
+    void populatePresetBrowser();
+    PresetBrowserView::PresetEntry createPresetEntryFromFactory(uint8_t atomicNumber);
+    PresetBrowserView::PresetEntry createPresetEntryFromUser(const std::string& fileName, const std::string& name, const std::string& author, uint8_t atomicNumber, const std::string& symbol, const std::string& elementName, uint8_t group, uint8_t period, char block, const std::vector<std::string>& tags);
     
     // Member variables
     EditorConfig config;

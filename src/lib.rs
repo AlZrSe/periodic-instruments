@@ -12,6 +12,9 @@ pub mod elements;
 pub mod engines;
 pub mod fx;
 pub mod plugin;
+pub mod presets;
+
+#[cfg(not(feature = "headless"))]
 pub mod ui;
 
 // Re-export main plugin types for VST3 entry point

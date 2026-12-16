@@ -4,6 +4,7 @@
 
 use super::category::ElementCategory as BlockCategory;
 use crate::core::engine::EngineKind;
+use serde::{Deserialize, Serialize};
 
 /// Element synthesis type enumeration
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +34,7 @@ pub struct ElementDefinition {
 }
 
 /// Periodic table category (10 chemical groups per docs/elements.md)
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ElementCategory {
     AlkaliMetal,
     AlkalineEarthMetal,

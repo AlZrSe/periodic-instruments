@@ -448,6 +448,11 @@ void PeriodicInstrumentsEditor::showScreen(ScreenID screenID) {
         }
     }
     
+    // Screen-specific initialization
+    if (screenID == kScreenPresetBrowser) {
+        populatePresetBrowser();
+    }
+    
     // Update focus chain
     updateFocusChain();
     
@@ -637,7 +642,7 @@ void PeriodicInstrumentsEditor::createPresetBrowserScreen() {
     auto container = VSTGUIUniquePtr<VSTGUI::CViewContainer>(new VSTGUI::CViewContainer(getViewSize()));
     container->setBackgroundColor(VSTGUI::CColor(0x12, 0x12, 0x16, 0xFF));
     
-    presetBrowserView = VSTGUIUniquePtr<PresetBrowserView>(new PresetBrowserView(VSTGUI::CRect(20, 60, 1160, 720)));
+    presetBrowserView = VSTGUIUniquePtr<PresetBrowserView>(new PresetBrowserView(VSTGUI::CRect(20, 60, 1160, 720), this));
     presetBrowserView->remember();
     container->addView(presetBrowserView.get());
     
@@ -958,6 +963,298 @@ void PeriodicInstrumentsEditor::updateFocusChain() {
             focusedControl->takeFocus();
         }
     }
+}
+
+// IPresetBrowserDelegate implementation
+
+void PeriodicInstrumentsEditor::onPresetSelected(const PresetBrowserView::PresetEntry& entry, int index) {
+    // Update element detail view if needed
+    if (elementDetailView) {
+        elementDetailView->setElement(entry.atomicNumber);
+    }
+    // Could also update periodic table selection highlight
+    if (periodicTableView) {
+        periodicTableView->setSelectedElement(entry.atomicNumber);
+    }
+    selectedElement = entry.atomicNumber;
+}
+
+void PeriodicInstrumentsEditor::onPresetLoadRequested(const PresetBrowserView::PresetEntry& entry, int index) {
+    // Load the preset via Rust backend
+    // This sends parameter events to the audio thread
+    on_element_selected(entry.atomicNumber);
+    
+    // Send macro knob values from the preset
+    // For factory presets, we use default macro values (0.5 each)
+    // For user presets, we'd need to load the full preset data
+    // For now, trigger the element change which will regenerate the patch
+    // The actual macro values would come from the preset data
+    
+    // Update UI to reflect loaded preset
+    setSelectedElement(entry.atomicNumber);
+    
+    // Switch to periodic table screen to show the element
+    showScreen(kScreenPeriodicTable);
+}
+
+void PeriodicInstrumentsEditor::onSavePresetRequested() {
+    // Show save dialog
+    if (presetBrowserView) {
+        presetBrowserView->showSaveDialog(true);
+    }
+}
+
+void PeriodicInstrumentsEditor::onDeletePresetRequested(const std::string& fileName) {
+    // In a full implementation, this would call the user preset manager to delete
+    // For now, just refresh the browser
+    refreshPresetBrowser();
+}
+
+void PeriodicInstrumentsEditor::onRenamePresetRequested(const std::string& oldFileName, const std::string& newName) {
+    // In a full implementation, this would call the user preset manager to rename
+    refreshPresetBrowser();
+}
+
+void PeriodicInstrumentsEditor::onDuplicatePresetRequested(const std::string& fileName, const std::string& newName) {
+    // In a full implementation, this would call the user preset manager to duplicate
+    refreshPresetBrowser();
+}
+
+void PeriodicInstrumentsEditor::onFilterChanged(const PresetBrowserView::BrowserFilter& filter) {
+    // Filter changed - list is already updated by the view
+    // Could persist filter state here
+}
+
+void PeriodicInstrumentsEditor::onSearchQueryChanged(const std::string& query) {
+    // Search query changed - list is already updated by the view
+}
+
+// Preset browser helpers
+
+void PeriodicInstrumentsEditor::refreshPresetBrowser() {
+    if (presetBrowserView) {
+        populatePresetBrowser();
+        presetBrowserView->refreshList();
+    }
+}
+
+void PeriodicInstrumentsEditor::populatePresetBrowser() {
+    if (!presetBrowserView) return;
+    
+    std::vector<PresetBrowserView::PresetEntry> entries;
+    entries.reserve(94);
+    
+    // Add factory presets for all 94 elements
+    for (uint8_t z = 1; z <= 94; ++z) {
+        entries.push_back(createPresetEntryFromFactory(z));
+    }
+    
+    // TODO: Add user presets from disk
+    // This would require calling the Rust user preset manager
+    
+    presetBrowserView->setPresets(entries);
+    
+    // Set available filter options
+    std::vector<uint8_t> groups = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18};
+    std::vector<uint8_t> periods = {1,2,3,4,5,6,7};
+    std::vector<char> blocks = {'s', 'p', 'd', 'f'};
+    std::vector<std::pair<int, std::string>> categories = {
+        {0, "Alkali Metals"}, {1, "Alkaline Earth"}, {2, "Transition Metals"},
+        {3, "Post-Transition"}, {4, "Metalloids"}, {5, "Nonmetals"},
+        {6, "Halogens"}, {7, "Noble Gases"}, {8, "Lanthanides"}, {9, "Actinides"}
+    };
+    
+    presetBrowserView->setAvailableGroups(groups);
+    presetBrowserView->setAvailablePeriods(periods);
+    presetBrowserView->setAvailableBlocks(blocks);
+    presetBrowserView->setAvailableCategories(categories);
+}
+
+PresetBrowserView::PresetEntry PeriodicInstrumentsEditor::createPresetEntryFromFactory(uint8_t atomicNumber) {
+    // Get element info from the periodic table view or a static lookup
+    static const struct ElementInfo {
+        uint8_t z;
+        const char* symbol;
+        const char* name;
+        uint8_t group;
+        uint8_t period;
+        char block;
+    } elementData[] = {
+        {1, "H", "Hydrogen", 1, 1, 's'},
+        {2, "He", "Helium", 18, 1, 's'},
+        {3, "Li", "Lithium", 1, 2, 's'},
+        {4, "Be", "Beryllium", 2, 2, 's'},
+        {5, "B", "Boron", 13, 2, 'p'},
+        {6, "C", "Carbon", 14, 2, 'p'},
+        {7, "N", "Nitrogen", 15, 2, 'p'},
+        {8, "O", "Oxygen", 16, 2, 'p'},
+        {9, "F", "Fluorine", 17, 2, 'p'},
+        {10, "Ne", "Neon", 18, 2, 'p'},
+        {11, "Na", "Sodium", 1, 3, 's'},
+        {12, "Mg", "Magnesium", 2, 3, 's'},
+        {13, "Al", "Aluminium", 13, 3, 'p'},
+        {14, "Si", "Silicon", 14, 3, 'p'},
+        {15, "P", "Phosphorus", 15, 3, 'p'},
+        {16, "S", "Sulfur", 16, 3, 'p'},
+        {17, "Cl", "Chlorine", 17, 3, 'p'},
+        {18, "Ar", "Argon", 18, 3, 'p'},
+        {19, "K", "Potassium", 1, 4, 's'},
+        {20, "Ca", "Calcium", 2, 4, 's'},
+        {21, "Sc", "Scandium", 3, 4, 'd'},
+        {22, "Ti", "Titanium", 4, 4, 'd'},
+        {23, "V", "Vanadium", 5, 4, 'd'},
+        {24, "Cr", "Chromium", 6, 4, 'd'},
+        {25, "Mn", "Manganese", 7, 4, 'd'},
+        {26, "Fe", "Iron", 8, 4, 'd'},
+        {27, "Co", "Cobalt", 9, 4, 'd'},
+        {28, "Ni", "Nickel", 10, 4, 'd'},
+        {29, "Cu", "Copper", 11, 4, 'd'},
+        {30, "Zn", "Zinc", 12, 4, 'd'},
+        {31, "Ga", "Gallium", 13, 4, 'p'},
+        {32, "Ge", "Germanium", 14, 4, 'p'},
+        {33, "As", "Arsenic", 15, 4, 'p'},
+        {34, "Se", "Selenium", 16, 4, 'p'},
+        {35, "Br", "Bromine", 17, 4, 'p'},
+        {36, "Kr", "Krypton", 18, 4, 'p'},
+        {37, "Rb", "Rubidium", 1, 5, 's'},
+        {38, "Sr", "Strontium", 2, 5, 's'},
+        {39, "Y", "Yttrium", 3, 5, 'd'},
+        {40, "Zr", "Zirconium", 4, 5, 'd'},
+        {41, "Nb", "Niobium", 5, 5, 'd'},
+        {42, "Mo", "Molybdenum", 6, 5, 'd'},
+        {43, "Tc", "Technetium", 7, 5, 'd'},
+        {44, "Ru", "Ruthenium", 8, 5, 'd'},
+        {45, "Rh", "Rhodium", 9, 5, 'd'},
+        {46, "Pd", "Palladium", 10, 5, 'd'},
+        {47, "Ag", "Silver", 11, 5, 'd'},
+        {48, "Cd", "Cadmium", 12, 5, 'd'},
+        {49, "In", "Indium", 13, 5, 'p'},
+        {50, "Sn", "Tin", 14, 5, 'p'},
+        {51, "Sb", "Antimony", 15, 5, 'p'},
+        {52, "Te", "Tellurium", 16, 5, 'p'},
+        {53, "I", "Iodine", 17, 5, 'p'},
+        {54, "Xe", "Xenon", 18, 5, 'p'},
+        {55, "Cs", "Cesium", 1, 6, 's'},
+        {56, "Ba", "Barium", 2, 6, 's'},
+        {57, "La", "Lanthanum", 3, 6, 'f'},
+        {58, "Ce", "Cerium", 3, 6, 'f'},
+        {59, "Pr", "Praseodymium", 3, 6, 'f'},
+        {60, "Nd", "Neodymium", 3, 6, 'f'},
+        {61, "Pm", "Promethium", 3, 6, 'f'},
+        {62, "Sm", "Samarium", 3, 6, 'f'},
+        {63, "Eu", "Europium", 3, 6, 'f'},
+        {64, "Gd", "Gadolinium", 3, 6, 'f'},
+        {65, "Tb", "Terbium", 3, 6, 'f'},
+        {66, "Dy", "Dysprosium", 3, 6, 'f'},
+        {67, "Ho", "Holmium", 3, 6, 'f'},
+        {68, "Er", "Erbium", 3, 6, 'f'},
+        {69, "Tm", "Thulium", 3, 6, 'f'},
+        {70, "Yb", "Ytterbium", 3, 6, 'f'},
+        {71, "Lu", "Lutetium", 3, 6, 'f'},
+        {72, "Hf", "Hafnium", 4, 6, 'd'},
+        {73, "Ta", "Tantalum", 5, 6, 'd'},
+        {74, "W", "Tungsten", 6, 6, 'd'},
+        {75, "Re", "Rhenium", 7, 6, 'd'},
+        {76, "Os", "Osmium", 8, 6, 'd'},
+        {77, "Ir", "Iridium", 9, 6, 'd'},
+        {78, "Pt", "Platinum", 10, 6, 'd'},
+        {79, "Au", "Gold", 11, 6, 'd'},
+        {80, "Hg", "Mercury", 12, 6, 'd'},
+        {81, "Tl", "Thallium", 13, 6, 'p'},
+        {82, "Pb", "Lead", 14, 6, 'p'},
+        {83, "Bi", "Bismuth", 15, 6, 'p'},
+        {84, "Po", "Polonium", 16, 6, 'p'},
+        {85, "At", "Astatine", 17, 6, 'p'},
+        {86, "Rn", "Radon", 18, 6, 'p'},
+        {87, "Fr", "Francium", 1, 7, 's'},
+        {88, "Ra", "Radium", 2, 7, 's'},
+        {89, "Ac", "Actinium", 3, 7, 'f'},
+        {90, "Th", "Thorium", 3, 7, 'f'},
+        {91, "Pa", "Protactinium", 3, 7, 'f'},
+        {92, "U", "Uranium", 3, 7, 'f'},
+        {93, "Np", "Neptunium", 3, 7, 'f'},
+        {94, "Pu", "Plutonium", 3, 7, 'f'},
+    };
+    
+    // Find element data
+    const ElementInfo* info = nullptr;
+    for (const auto& e : elementData) {
+        if (e.z == atomicNumber) {
+            info = &e;
+            break;
+        }
+    }
+    
+    if (!info) {
+        // Fallback
+        return PresetBrowserView::PresetEntry{
+            "Unknown", "??", "Unknown", atomicNumber, true,
+            1, 1, 's', "Periodic Instruments", {}
+        };
+    }
+    
+    return PresetBrowserView::PresetEntry{
+        std::string(info->name) + " Default",
+        info->symbol,
+        info->name,
+        atomicNumber,
+        true,
+        info->group,
+        info->period,
+        info->block,
+        "Periodic Instruments",
+        {}
+    };
+}
+
+PresetBrowserView::PresetEntry PeriodicInstrumentsEditor::createPresetEntryFromUser(
+    const std::string& fileName, const std::string& name, const std::string& author,
+    uint8_t atomicNumber, const std::string& symbol, const std::string& elementName,
+    uint8_t group, uint8_t period, char block, const std::vector<std::string>& tags) {
+    
+    return PresetBrowserView::PresetEntry{
+        name,
+        symbol,
+        elementName,
+        atomicNumber,
+        false,
+        group,
+        period,
+        block,
+        author,
+        tags
+    };
+}
+
+void PeriodicInstrumentsEditor::layoutPresetBrowserScreen() {
+    if (!screens[kScreenPresetBrowser] || !presetBrowserView) return;
+    
+    VSTGUI::CRect bounds = getViewSize();
+    int32_t margin = 20;
+    int32_t navBarHeight = 50;
+    int32_t headerHeight = 60; // Title height
+    
+    // Update preset browser view size
+    VSTGUI::CRect browserRect(margin, headerHeight, 
+                              bounds.right - margin,
+                              bounds.bottom - margin - navBarHeight);
+    presetBrowserView->setViewSize(browserRect);
+    presetBrowserView->setMouseableArea(browserRect);
+}
+
+void PeriodicInstrumentsEditor::layoutSettingsScreen() {
+    if (!screens[kScreenSettings] || !settingsView) return;
+    
+    VSTGUI::CRect bounds = getViewSize();
+    int32_t margin = 20;
+    int32_t navBarHeight = 50;
+    int32_t headerHeight = 60;
+    
+    VSTGUI::CRect settingsRect(margin, headerHeight,
+                              bounds.right - margin,
+                              bounds.bottom - margin - navBarHeight);
+    settingsView.get()->setViewSize(settingsRect);
+    settingsView.get()->setMouseableArea(settingsRect);
 }
 
 } // namespace PeriodicInstruments 
