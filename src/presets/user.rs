@@ -355,9 +355,6 @@ impl UserPresetManager {
         let old_path = self.preset_dir.join(format!("{}.json", old_file_name));
         let new_path = self.preset_dir.join(format!("{}.json", new_file_name));
 
-        eprintln!("rename_preset: old_path={:?}, new_path={:?}", old_path, new_path);
-        eprintln!("rename_preset: old_path.exists()={}", old_path.exists());
-
         // Check old exists and new doesn't
         if !old_path.exists() {
             return Err(UserPresetError::NotFound("Source preset not found".to_string()));
@@ -371,20 +368,20 @@ impl UserPresetManager {
         // Rename file - use copy + remove on Windows to avoid file locking issues
         #[cfg(windows)]
         {
-            eprintln!("Attempting copy from {:?} to {:?}", old_path, new_path);
-            fs::copy(&old_path, &new_path).map_err(|e| {
-                eprintln!("Copy failed: {:?}", e);
-                e
-            })?;
-            eprintln!("Copy succeeded, removing old file");
-            fs::remove_file(&old_path).map_err(|e| {
-                eprintln!("Remove failed: {:?}", e);
-                e
-            })?;
+            fs::copy(&old_path, &new_path)?;
+            fs::remove_file(&old_path)?;
         }
         #[cfg(not(windows))]
         {
             fs::rename(&old_path, &new_path)?;
+        }
+
+        // Update the preset name in the JSON file
+        {
+            let mut preset = Preset::from_json(&fs::read_to_string(&new_path)?)?;
+            preset.patch.name = new_name.to_string();
+            let json = preset.to_json()?;
+            fs::write(&new_path, json)?;
         }
 
         // Update index
@@ -532,8 +529,24 @@ impl UserPresetManager {
 
     /// Ensure a path is within the sandbox directory
     fn ensure_within_sandbox(path: &Path, sandbox: &Path) -> Result<(), UserPresetError> {
-        let canonical_path = path.canonicalize()?;
+        // For paths that may not exist yet (e.g., destination of a rename), 
+        // canonicalize the parent directory and check if the path would be within sandbox
         let canonical_sandbox = sandbox.canonicalize()?;
+        
+        // Try to canonicalize the path itself first (for existing files)
+        let canonical_path = match path.canonicalize() {
+            Ok(p) => p,
+            Err(_) => {
+                // Path doesn't exist - canonicalize parent and append the file name
+                let parent = path.parent().ok_or_else(|| {
+                    UserPresetError::ValidationFailed("Path has no parent".to_string())
+                })?;
+                let canonical_parent = parent.canonicalize()?;
+                canonical_parent.join(path.file_name().ok_or_else(|| {
+                    UserPresetError::ValidationFailed("Path has no file name".to_string())
+                })?)
+            }
+        };
 
         if !canonical_path.starts_with(&canonical_sandbox) {
             return Err(UserPresetError::ValidationFailed("Path traversal attempt detected".to_string()));
