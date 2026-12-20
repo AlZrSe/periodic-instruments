@@ -22,6 +22,10 @@ set(VSTGUI_ENABLE_TESTS OFF)
 set(VSTGUI_ENABLE_IOS OFF)
 set(VSTGUI_ENABLE_VST3 ON)
 set(VSTGUI_ENABLE_WEBVIEW OFF)
+# Do not build VSTGUI's standalone app/tools: we only need the libraries and
+# the standalone target requires gtkmm-3.0 on Linux.
+set(VSTGUI_STANDALONE OFF)
+set(VSTGUI_TOOLS OFF)
 
 # Set C++ standard
 set(CMAKE_CXX_STANDARD 17)

@@ -153,7 +153,7 @@ public:
         }
     }
     
-    CMouseEventResult onMouseDown(CPoint& where, const CButtonState& buttons) override {
+    VSTGUI::CMouseEventResult onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override {
         auto result = VSTGUI::CListControl::onMouseDown(where, buttons);
         
         // Check for double-click
@@ -606,7 +606,7 @@ int32_t PresetBrowserView::onKeyUp(VstKeyCode& keyCode) {
     return 0;
 }
 
-CMouseEventResult PresetBrowserView::onMouseDown(CPoint& where, const CButtonState& buttons) {
+VSTGUI::CMouseEventResult PresetBrowserView::onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
     // Close save dialog if clicking outside
     if (saveDialog && saveDialog->isVisible()) {
         VSTGUI::CRect dialogRect = saveDialog->getViewSize();
@@ -616,19 +616,19 @@ CMouseEventResult PresetBrowserView::onMouseDown(CPoint& where, const CButtonSta
             localWhere.offset(-dialogRect.left, -dialogRect.top);
             if (!dialogRect.pointInside(where)) {
                 onSaveDialogCancel();
-                return kMouseEventHandled;
+                return VSTGUI::kMouseEventHandled;
             }
         }
     }
-    return kMouseEventHandled;
+    return VSTGUI::kMouseEventHandled;
 }
 
-CMouseEventResult PresetBrowserView::onMouseUp(CPoint& where, const CButtonState& buttons) {
-    return kMouseEventHandled;
+VSTGUI::CMouseEventResult PresetBrowserView::onMouseUp(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+    return VSTGUI::kMouseEventHandled;
 }
 
-CMouseEventResult PresetBrowserView::onMouseMoved(CPoint& where, const CButtonState& buttons) {
-    return kMouseEventHandled;
+VSTGUI::CMouseEventResult PresetBrowserView::onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) {
+    return VSTGUI::kMouseEventHandled;
 }
 
 void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {

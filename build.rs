@@ -411,6 +411,8 @@ fn build_vstgui() {
                 manifest_dir.to_str().unwrap(),
                 "-DCMAKE_BUILD_TYPE=",
                 &format!("-DPERIODIC_EDITOR_OUTPUT_DIR={}", editor_out_dir.display()),
+                "-DVSTGUI_STANDALONE=OFF",
+                "-DVSTGUI_TOOLS=OFF",
             ]);
 
             // Add VST3_SDK if found

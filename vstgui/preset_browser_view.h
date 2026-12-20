@@ -99,6 +99,10 @@ public:
 // Main preset browser view
 class PresetBrowserView final : public VSTGUI::CViewContainer, public VSTGUI::IControlListener {
 public:
+    using PresetEntry = PeriodicInstruments::PresetEntry;
+    using BrowserFilter = PeriodicInstruments::BrowserFilter;
+    using IPresetBrowserDelegate = PeriodicInstruments::IPresetBrowserDelegate;
+
     PresetBrowserView(const VSTGUI::CRect& size, IPresetBrowserDelegate* delegate);
     ~PresetBrowserView() override;
     
@@ -133,9 +137,9 @@ public:
     void draw(VSTGUI::CDrawContext* context) override;
     int32_t onKeyDown(VstKeyCode& keyCode) override;
     int32_t onKeyUp(VstKeyCode& keyCode) override;
-    CMouseEventResult onMouseDown(CPoint& where, const CButtonState& buttons) override;
-    CMouseEventResult onMouseUp(CPoint& where, const CButtonState& buttons) override;
-    CMouseEventResult onMouseMoved(CPoint& where, const CButtonState& buttons) override;
+    VSTGUI::CMouseEventResult onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
+    VSTGUI::CMouseEventResult onMouseUp(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
+    VSTGUI::CMouseEventResult onMouseMoved(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override;
     void valueChanged(VSTGUI::CControl* pControl) override;
     int32_t controlModifierClicked(VSTGUI::CControl* pControl, VSTGUI::CButtonState button) override;
 
