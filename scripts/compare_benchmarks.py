@@ -6,14 +6,61 @@ Exits with code 1 if any hot benchmark regresses > threshold (default 10%).
 Ignores differences < noise_floor (default 3%).
 """
 import json
+import re
 import sys
 import argparse
 from pathlib import Path
 
+# Windows CI runners may default stdout to a legacy code page that cannot encode
+# the status symbols printed below; force UTF-8 output.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
+BENCHER_LINE_RE = re.compile(
+    r"^test\s+(?P<id>.+?)\s+\.\.\.\s+bench:\s+(?P<value>[\d,.]+)\s+"
+    r"(?P<unit>ns|us|µs|ms|s)/iter"
+)
+UNIT_TO_NS = {"ns": 1.0, "us": 1e3, "µs": 1e3, "ms": 1e6, "s": 1e9}
+
 
 def load_results(path):
-    with open(path) as f:
-        return json.load(f)
+    """Load benchmark results from Criterion JSON or `--output-format bencher` text.
+
+    Criterion 0.5 only supports `--output-format criterion|bencher` (there is
+    no JSON CLI output format). `bencher` prints one line per benchmark:
+        test <id> ... bench: <value> ns/iter (+/- <stddev>)
+    JSON input (Criterion/cargo-criterion JSON Lines or a JSON array) is also
+    accepted for backwards compatibility.
+    """
+    text = Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    if not text:
+        return []
+    if text[0] in "[{":
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            # JSON Lines: one benchmark object per line
+            return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    results = []
+    for line in text.splitlines():
+        match = BENCHER_LINE_RE.match(line.strip())
+        if not match:
+            continue
+        value = float(match.group("value").replace(",", ""))
+        results.append(
+            {
+                "type": "benchmark",
+                "id": match.group("id"),
+                "typical": {
+                    "estimate": {
+                        "point_estimate": value * UNIT_TO_NS[match.group("unit")]
+                    }
+                },
+            }
+        )
+    return results
 
 
 def extract_medians(data):
@@ -93,8 +140,12 @@ def main():
     parser = argparse.ArgumentParser(
         description="Compare criterion benchmark results against baseline"
     )
-    parser.add_argument("--current", required=True, help="Current benchmark JSON file")
-    parser.add_argument("--baseline", required=True, help="Baseline benchmark JSON file")
+    parser.add_argument(
+        "--current", required=True, help="Current benchmark results file (bencher text or JSON)"
+    )
+    parser.add_argument(
+        "--baseline", required=True, help="Baseline benchmark results file (bencher text or JSON)"
+    )
     parser.add_argument(
         "--threshold", type=float, default=0.10, help="Regression threshold (default 10%%)"
     )

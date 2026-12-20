@@ -70,22 +70,30 @@ Write-Host "Output: $OutDir"
 switch ($Platform) {
     'windows' {
         $BinaryName = "$PluginName.dll"
+        $BinaryCargoName = "periodic_instruments.dll"
         $BinarySubdir = "x86_64-win"
     }
     'linux' {
         $BinaryName = "lib$($PluginName.Replace(' ', '')).so"
+        $BinaryCargoName = "libperiodic_instruments.so"
         $BinarySubdir = "x86_64-linux"
     }
     'macos' {
         $BinaryName = "$PluginName.vst3/Contents/MacOS/$PluginName"
+        $BinaryCargoName = ""
         $BinarySubdir = "x86_64-mac"
     }
     default { throw "Unknown platform: $Platform" }
 }
 
-# Source binary path
+# Source binary path. Cargo names the artifact after the [lib] name in
+# Cargo.toml (periodic_instruments), while the VST3 bundle uses the canonical
+# plugin binary name (e.g. "Periodic Instruments.dll").
 $CargoTargetDir = "$RepoRoot\target\release"
 $SrcBinary = "$CargoTargetDir\$BinaryName"
+if ($BinaryCargoName -and -not (Test-Path $SrcBinary) -and (Test-Path "$CargoTargetDir\$BinaryCargoName")) {
+    $SrcBinary = "$CargoTargetDir\$BinaryCargoName"
+}
 
 # Bundle destination
 $BundleDir = Join-Path $OutDir "$PluginName.vst3"
@@ -113,7 +121,7 @@ if ($Platform -eq 'macos') {
     # On macOS the bundle structure is different
     Copy-Item "$(Split-Path $SrcBinary)\*" $BundleDir -Recurse -Force
 } else {
-    Copy-Item $SrcBinary $BinDir -Force
+    Copy-Item $SrcBinary (Join-Path $BinDir $BinaryName) -Force
 }
 
 # Generate moduleinfo.json

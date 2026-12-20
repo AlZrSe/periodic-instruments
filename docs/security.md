@@ -20,6 +20,9 @@ This document records the security audit findings for the Periodic Instruments V
 |-------|-------------|-------------|----------|--------|
 | serde_json | 1.0.154 | 1.0.157 | RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659 | ✅ Fixed |
 
+The accepted exceptions below are enforced in CI via `.cargo/audit.toml`
+(`cargo audit --deny warnings`).
+
 ### Documented Exceptions (Transitive Dependencies)
 The following vulnerabilities exist in transitive dependencies that cannot be easily upgraded without major framework changes:
 

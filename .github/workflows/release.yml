@@ -141,26 +141,34 @@ jobs:
 
       # --- Create ZIP Archive ---
       - name: Create ZIP archive
+        id: zip
         shell: bash
         run: |
-          cd target/release
+          set -euo pipefail
           ZIP_NAME="${{ matrix.artifact_name }}-${{ github.ref_name }}.zip"
+          cd target/release
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            7z a -tzip "../$ZIP_NAME" "Periodic Instruments.vst3" > /dev/null
+            7z a -tzip "$GITHUB_WORKSPACE/$ZIP_NAME" "Periodic Instruments.vst3" > /dev/null
           else
-            zip -r -q "../$ZIP_NAME" "Periodic Instruments.vst3"
+            zip -r -q "$GITHUB_WORKSPACE/$ZIP_NAME" "Periodic Instruments.vst3"
           fi
-          echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_OUTPUT
-          echo "ZIP_PATH=../$ZIP_NAME" >> $GITHUB_OUTPUT
+          # ZIP_PATH is relative to the workspace root so upload-artifact and
+          # the SHA-256 step can consume it without parent-directory paths.
+          echo "ZIP_NAME=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+          echo "ZIP_PATH=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+          ls -la "$GITHUB_WORKSPACE/$ZIP_NAME"
 
       # --- Compute SHA-256 ---
       - name: Compute SHA-256
         id: sha256
         shell: bash
         run: |
-          SHA=$(sha256sum "${{ steps.zip.outputs.ZIP_PATH }}" | cut -d' ' -f1)
-          echo "sha256=$SHA" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          SHA=$(sha256sum "${{ steps.zip.outputs.ZIP_NAME }}" | cut -d' ' -f1)
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
           echo "${{ steps.zip.outputs.ZIP_NAME }}  $SHA" >> target/release/SHA256SUMS.txt
+          cat target/release/SHA256SUMS.txt
 
       # --- Upload ZIP as artifact for release job ---
       - name: Upload ZIP artifact

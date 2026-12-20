@@ -72,14 +72,17 @@ echo "Output: ${OUT_DIR}"
 case "${PLATFORM}" in
     windows)
         BINARY_NAME="${PLUGIN_NAME}.dll"
+        BINARY_CARGO_NAME="periodic_instruments.dll"
         BINARY_SUBDIR="x86_64-win"
         ;;
     linux)
         BINARY_NAME="lib${PLUGIN_NAME// /}.so"
+        BINARY_CARGO_NAME="libperiodic_instruments.so"
         BINARY_SUBDIR="x86_64-linux"
         ;;
     macos)
         BINARY_NAME="${PLUGIN_NAME}.vst3/Contents/MacOS/${PLUGIN_NAME}"
+        BINARY_CARGO_NAME=""
         BINARY_SUBDIR="x86_64-mac"
         ;;
     *)
@@ -88,14 +91,13 @@ case "${PLATFORM}" in
         ;;
 esac
 
-# Source binary path (from cargo build)
+# Source binary path (from cargo build). Cargo names the artifact after the
+# [lib] name in Cargo.toml (periodic_instruments), while the VST3 bundle uses
+# the canonical plugin binary name (e.g. "Periodic Instruments.dll").
 CARGO_TARGET_DIR="${REPO_ROOT}/target/release"
-if [[ "${PLATFORM}" == "windows" ]]; then
-    SRC_BINARY="${CARGO_TARGET_DIR}/${BINARY_NAME}"
-elif [[ "${PLATFORM}" == "linux" ]]; then
-    SRC_BINARY="${CARGO_TARGET_DIR}/${BINARY_NAME}"
-else
-    SRC_BINARY="${CARGO_TARGET_DIR}/${BINARY_NAME}"
+SRC_BINARY="${CARGO_TARGET_DIR}/${BINARY_NAME}"
+if [[ -n "${BINARY_CARGO_NAME}" && ! -f "${SRC_BINARY}" && -f "${CARGO_TARGET_DIR}/${BINARY_CARGO_NAME}" ]]; then
+    SRC_BINARY="${CARGO_TARGET_DIR}/${BINARY_CARGO_NAME}"
 fi
 
 # Bundle destination
@@ -124,7 +126,7 @@ if [[ "${PLATFORM}" == "macos" ]]; then
     # On macOS, the bundle IS the binary location
     cp -R "${SRC_BINARY%/*/*}"/* "${BUNDLE_DIR}/" 2>/dev/null || true
 else
-    cp "${SRC_BINARY}" "${BIN_DIR}/"
+    cp "${SRC_BINARY}" "${BIN_DIR}/${BINARY_NAME}"
 fi
 
 # Generate moduleinfo.json

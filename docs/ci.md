@@ -155,12 +155,19 @@ git push origin perf-baseline-$(date +%Y%m%d)
 This triggers `bench.yml` to upload new baseline artifact.
 
 ### Security Audit Exceptions
-Create `audit.toml` in repo root:
+Create `.cargo/audit.toml` in the repository root (`cargo-audit` reads its
+configuration from `./.cargo/audit.toml` or `~/.cargo/audit.toml`, not a
+top-level `audit.toml`):
 ```toml
-[vulnerabilities]
-# CVE-XXXX-XXXX: <crate> <version> — <reason>, expires <YYYY-MM-DD>
-"CVE-2024-XXXX" = { crate = "example", version = "1.0.0", note = "No fix available yet; tracked upstream", expires = "2025-06-01" }
+[advisories]
+ignore = [
+    "RUSTSEC-XXXX-XXXX", # <crate> <version> — <reason>, see docs/security.md
+]
+
+[yanked]
+enabled = false  # only when yanked crates are documented in docs/security.md
 ```
+Every ignore entry must also be documented in `docs/security.md`.
 
 ---
 

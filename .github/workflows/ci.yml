@@ -151,7 +151,7 @@ jobs:
   headless-tests:
     name: Headless Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     needs: build
     strategy:
       fail-fast: false
@@ -241,6 +241,7 @@ jobs:
       # --- Run Headless Plugin Host Tests (NO continue-on-error) ---
       - name: Run headless plugin host tests
         id: headless_test
+        shell: bash
         run: |
           max_attempts=2
           attempt=1
@@ -261,7 +262,7 @@ jobs:
           done
           echo "All attempts failed"
           exit 1
-        timeout-minutes: 8
+        timeout-minutes: 10
         env:
           RUST_TEST_THREADS: 1
 
@@ -292,12 +293,38 @@ jobs:
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev \
+            alsa-utils \
+            libudev-dev \
+            libdbus-1-dev \
+            libxcb1-dev \
+            libx11-xcb-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            pkg-config \
+            clang \
+            lld \
+            cmake \
+            libxext-dev \
+            libx11-dev \
+            libxi-dev \
+            libxrender-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libxxf86vm-dev
       - uses: actions/cache@v4
         with:
           path: |
@@ -351,11 +378,12 @@ jobs:
   bench:
     name: Benchmarks (Windows)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          submodules: recursive
           fetch-depth: 0  # Needed for baseline comparison
 
       - name: Setup Rust toolchain
@@ -374,10 +402,16 @@ jobs:
           restore-keys: |
             windows-cargo-bench-
 
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Run Benchmarks
         id: bench
+        shell: bash
+        timeout-minutes: 25
         run: |
-          cargo bench --bench voice_manager -- --output-format json > criterion_results.json
+          # Criterion 0.5 supports `criterion` and `bencher` output formats only.
+          cargo bench --bench voice_manager -- --output-format bencher | tee criterion_results.txt
 
       - name: Download Baseline Artifact
         if: github.event_name == 'pull_request'
@@ -388,11 +422,12 @@ jobs:
         continue-on-error: true
 
       - name: Compare Against Baseline (BLOCKING on >10% regression)
-        if: github.event_name == 'pull_request' && hashFiles('baseline/baseline_results.json') != ''
+        if: github.event_name == 'pull_request' && hashFiles('baseline/criterion_results.txt') != ''
+        shell: bash
         run: |
           python scripts/compare_benchmarks.py \
-            --current criterion_results.json \
-            --baseline baseline/baseline_results.json \
+            --current criterion_results.txt \
+            --baseline baseline/criterion_results.txt \
             --threshold 0.10 \
             --noise-floor 0.03
 
@@ -401,7 +436,7 @@ jobs:
         with:
           name: criterion-results-${{ github.run_id }}
           path: |
-            criterion_results.json
+            criterion_results.txt
             target/criterion/**/report/*
           retention-days: 30
 
@@ -410,7 +445,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: perf-baseline-latest
-          path: criterion_results.json
+          path: criterion_results.txt
           retention-days: 365
 
   # ------------------------------------------------------------
@@ -424,19 +459,14 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: Check all required jobs passed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
-          REQUIRED_JOBS=("build" "headless-tests" "clippy" "fmt" "audit" "bench")
-          FAILED=0
-          for job in "${REQUIRED_JOBS[@]}"; do
-            RESULT="${{ needs.$job.result }}"
-            echo "Job $job: $RESULT"
-            if [ "$RESULT" != "success" ]; then
-              echo "::error::Required job '$job' failed with result: $RESULT"
-              FAILED=1
-            fi
-          done
-          if [ $FAILED -eq 1 ]; then
-            echo "::error::One or more required CI jobs failed. Merge blocked."
+          echo "Job results:"
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "  \(.key): \(.value.result)"'
+          FAILED=$(echo "$NEEDS_JSON" | jq -r '[to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"] | join(", ")')
+          if [ -n "$FAILED" ]; then
+            echo "::error::One or more required CI jobs failed: $FAILED. Merge blocked."
             exit 1
           fi
           echo "All required CI jobs passed."
