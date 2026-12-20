@@ -23,7 +23,7 @@ jobs:
   build-and-package:
     name: Build & Package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -99,6 +99,18 @@ jobs:
             libxcursor-dev \
             libxrandr-dev \
             libxxf86vm-dev \
+            libfreetype-dev \
+            libfontconfig1-dev \
+            libcairo2-dev \
+            libpango1.0-dev \
+            libglib2.0-dev \
+            libxkbcommon-x11-dev \
+            libxcb-util-dev \
+            libxcb-cursor-dev \
+            libxcb-keysyms1-dev \
+            libxcb-xkb-dev \
+            wayland-protocols \
+            libwayland-bin \
             jq \
             zip
           export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:${PKG_CONFIG_PATH}"
@@ -111,7 +123,7 @@ jobs:
       # --- Build Release ---
       - name: Build release
         run: cargo build --release --all-features
-        timeout-minutes: 15
+        timeout-minutes: 25
 
       # --- Package VST3 Bundle (using packaging script) ---
       - name: Package VST3 bundle

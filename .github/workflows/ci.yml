@@ -22,7 +22,7 @@ jobs:
   build:
     name: Build Release (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -86,6 +86,18 @@ jobs:
             libxcursor-dev \
             libxrandr-dev \
             libxxf86vm-dev \
+            libfreetype-dev \
+            libfontconfig1-dev \
+            libcairo2-dev \
+            libpango1.0-dev \
+            libglib2.0-dev \
+            libxkbcommon-x11-dev \
+            libxcb-util-dev \
+            libxcb-cursor-dev \
+            libxcb-keysyms1-dev \
+            libxcb-xkb-dev \
+            wayland-protocols \
+            libwayland-bin \
             jq
           # Ensure pkg-config can find ALSA
           export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:${PKG_CONFIG_PATH}"
@@ -98,7 +110,7 @@ jobs:
       # --- Build ---
       - name: Build release
         run: cargo build --release --all-features
-        timeout-minutes: 15
+        timeout-minutes: 25
 
       # --- Package VST3 Bundle (using packaging script) ---
       - name: Package VST3 bundle
@@ -151,7 +163,7 @@ jobs:
   headless-tests:
     name: Headless Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     needs: build
     strategy:
       fail-fast: false
@@ -223,7 +235,19 @@ jobs:
             libxinerama-dev \
             libxcursor-dev \
             libxrandr-dev \
-            libxxf86vm-dev
+            libxxf86vm-dev \
+            libfreetype-dev \
+            libfontconfig1-dev \
+            libcairo2-dev \
+            libpango1.0-dev \
+            libglib2.0-dev \
+            libxkbcommon-x11-dev \
+            libxcb-util-dev \
+            libxcb-cursor-dev \
+            libxcb-keysyms1-dev \
+            libxcb-xkb-dev \
+            wayland-protocols \
+            libwayland-bin
           export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:${PKG_CONFIG_PATH}"
 
       # --- System Dependencies (Windows) ---
@@ -239,8 +263,9 @@ jobs:
           path: target/release
 
       # --- Run Headless Plugin Host Tests (NO continue-on-error) ---
-      - name: Run headless plugin host tests
-        id: headless_test
+      - name: Run headless plugin host tests (Linux)
+        id: headless_test_linux
+        if: matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
           max_attempts=2
@@ -262,7 +287,35 @@ jobs:
           done
           echo "All attempts failed"
           exit 1
-        timeout-minutes: 10
+        timeout-minutes: 25
+        env:
+          RUST_TEST_THREADS: 1
+
+      - name: Run headless plugin host tests (Windows)
+        id: headless_test_windows
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          # Use PowerShell (not Git Bash) so MSVC link.exe is resolved from the
+          # Visual Studio toolchain instead of Git's /usr/bin/link.exe.
+          $env:PLUGIN_PATH = "target/release/Periodic Instruments.vst3"
+          $maxAttempts = 2
+          for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            Write-Output "Attempt $attempt of $maxAttempts..."
+            cargo run --example headless_host --features "crash-injection" -- --test-threads=1 --nocapture
+            if ($LASTEXITCODE -eq 0) {
+              Write-Output "Tests passed on attempt $attempt"
+              exit 0
+            }
+            Write-Output "Tests failed on attempt $attempt"
+            if ($attempt -lt $maxAttempts) {
+              Write-Output "Waiting 10 seconds before retry..."
+              Start-Sleep -Seconds 10
+            }
+          }
+          Write-Output "All attempts failed"
+          exit 1
+        timeout-minutes: 25
         env:
           RUST_TEST_THREADS: 1
 
@@ -293,7 +346,7 @@ jobs:
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -324,7 +377,19 @@ jobs:
             libxinerama-dev \
             libxcursor-dev \
             libxrandr-dev \
-            libxxf86vm-dev
+            libxxf86vm-dev \
+            libfreetype-dev \
+            libfontconfig1-dev \
+            libcairo2-dev \
+            libpango1.0-dev \
+            libglib2.0-dev \
+            libxkbcommon-x11-dev \
+            libxcb-util-dev \
+            libxcb-cursor-dev \
+            libxcb-keysyms1-dev \
+            libxcb-xkb-dev \
+            wayland-protocols \
+            libwayland-bin
       - uses: actions/cache@v4
         with:
           path: |
@@ -378,7 +443,7 @@ jobs:
   bench:
     name: Benchmarks (Windows)
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -407,11 +472,13 @@ jobs:
 
       - name: Run Benchmarks
         id: bench
-        shell: bash
-        timeout-minutes: 25
+        shell: pwsh
+        timeout-minutes: 35
         run: |
           # Criterion 0.5 supports `criterion` and `bencher` output formats only.
-          cargo bench --bench voice_manager -- --output-format bencher | tee criterion_results.txt
+          # Use PowerShell (not Git Bash) so MSVC link.exe wins over Git's link.exe.
+          cargo bench --bench voice_manager -- --output-format bencher | Tee-Object -FilePath criterion_results.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download Baseline Artifact
         if: github.event_name == 'pull_request'
@@ -423,13 +490,10 @@ jobs:
 
       - name: Compare Against Baseline (BLOCKING on >10% regression)
         if: github.event_name == 'pull_request' && hashFiles('baseline/criterion_results.txt') != ''
-        shell: bash
+        shell: pwsh
         run: |
-          python scripts/compare_benchmarks.py \
-            --current criterion_results.txt \
-            --baseline baseline/criterion_results.txt \
-            --threshold 0.10 \
-            --noise-floor 0.03
+          python scripts/compare_benchmarks.py --current criterion_results.txt --baseline baseline/criterion_results.txt --threshold 0.10 --noise-floor 0.03
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Benchmark Artifacts
         uses: actions/upload-artifact@v4

@@ -38,10 +38,12 @@ jobs:
 
       - name: Run Benchmarks
         id: bench
-        shell: bash
+        shell: pwsh
         run: |
           # Criterion 0.5 supports `criterion` and `bencher` output formats only.
-          cargo bench --bench voice_manager -- --output-format bencher | tee criterion_results.txt
+          # Use PowerShell (not Git Bash) so MSVC link.exe wins over Git's link.exe.
+          cargo bench --bench voice_manager -- --output-format bencher | Tee-Object -FilePath criterion_results.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download Baseline Artifact
         if: github.event_name == 'pull_request'
@@ -53,13 +55,10 @@ jobs:
 
       - name: Compare Against Baseline
         if: github.event_name == 'pull_request' && hashFiles('baseline/criterion_results.txt') != ''
-        shell: bash
+        shell: pwsh
         run: |
-          python scripts/compare_benchmarks.py \
-            --current criterion_results.txt \
-            --baseline baseline/criterion_results.txt \
-            --threshold 0.10 \
-            --noise-floor 0.03
+          python scripts/compare_benchmarks.py --current criterion_results.txt --baseline baseline/criterion_results.txt --threshold 0.10 --noise-floor 0.03
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Benchmark Artifacts
         uses: actions/upload-artifact@v4
