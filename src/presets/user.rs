@@ -84,7 +84,9 @@ impl UserPresetManager {
     /// Resolve the platform-specific preset directory
     fn resolve_preset_dir() -> Result<PathBuf, UserPresetError> {
         let proj_dirs = ProjectDirs::from("com", "PeriodicInstruments", "PeriodicInstruments")
-            .ok_or_else(|| UserPresetError::InvalidPath("Could not determine platform directories".to_string()))?;
+            .ok_or_else(|| {
+                UserPresetError::InvalidPath("Could not determine platform directories".to_string())
+            })?;
 
         // Use data directory for cross-platform consistency
         // On Windows: %APPDATA%\PeriodicInstruments\Presets
@@ -196,7 +198,9 @@ impl UserPresetManager {
 
         // Validate preset
         if preset.patch.element_atomic_number < 1 || preset.patch.element_atomic_number > 94 {
-            return Err(UserPresetError::ValidationFailed("Invalid element atomic number".to_string()));
+            return Err(UserPresetError::ValidationFailed(
+                "Invalid element atomic number".to_string(),
+            ));
         }
 
         // Get element spec for metadata
@@ -204,10 +208,8 @@ impl UserPresetManager {
             .ok_or_else(|| UserPresetError::ValidationFailed("Unknown element".to_string()))?;
 
         let mut preset_metadata = PresetMetadata::from_patch(&preset.patch, spec, false);
-        preset_metadata.modified_timestamp = metadata
-            .modified()?
-            .duration_since(UNIX_EPOCH)?
-            .as_secs();
+        preset_metadata.modified_timestamp =
+            metadata.modified()?.duration_since(UNIX_EPOCH)?.as_secs();
         preset_metadata.file_size = metadata.len();
 
         Ok(PresetIndexEntry {
@@ -231,7 +233,9 @@ impl UserPresetManager {
 
         // Check for existing file
         if file_path.exists() && !overwrite {
-            return Err(UserPresetError::AlreadyExists("Preset with this name already exists".to_string()));
+            return Err(UserPresetError::AlreadyExists(
+                "Preset with this name already exists".to_string(),
+            ));
         }
 
         // Serialize full preset to JSON
@@ -250,10 +254,8 @@ impl UserPresetManager {
                 let spec = ElementRegistry::get(preset.patch.element_atomic_number).unwrap();
                 PresetMetadata::from_patch(&preset.patch, spec, false)
             });
-            preset_metadata.modified_timestamp = metadata
-                .modified()?
-                .duration_since(UNIX_EPOCH)?
-                .as_secs();
+            preset_metadata.modified_timestamp =
+                metadata.modified()?.duration_since(UNIX_EPOCH)?.as_secs();
             preset_metadata.file_size = metadata.len();
 
             index.upsert(PresetIndexEntry {
@@ -276,7 +278,9 @@ impl UserPresetManager {
 
         // Check file exists and is within sandbox
         if !file_path.exists() {
-            return Err(UserPresetError::NotFound("Preset file not found".to_string()));
+            return Err(UserPresetError::NotFound(
+                "Preset file not found".to_string(),
+            ));
         }
         Self::ensure_within_sandbox(&file_path, &self.preset_dir)?;
 
@@ -284,19 +288,25 @@ impl UserPresetManager {
         let metadata = match fs::metadata(&file_path) {
             Ok(m) => m,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(UserPresetError::NotFound("Preset file not found".to_string()));
+                return Err(UserPresetError::NotFound(
+                    "Preset file not found".to_string(),
+                ));
             }
             Err(e) => return Err(UserPresetError::Io(e)),
         };
         if metadata.len() > MAX_PRESET_FILE_SIZE {
-            return Err(UserPresetError::ValidationFailed("Preset file too large".to_string()));
+            return Err(UserPresetError::ValidationFailed(
+                "Preset file too large".to_string(),
+            ));
         }
 
         // Read and parse - handle potential race condition on Windows
         let json = match fs::read_to_string(&file_path) {
             Ok(s) => s,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(UserPresetError::NotFound("Preset file not found".to_string()));
+                return Err(UserPresetError::NotFound(
+                    "Preset file not found".to_string(),
+                ));
             }
             Err(e) => return Err(UserPresetError::Io(e)),
         };
@@ -323,7 +333,9 @@ impl UserPresetManager {
 
         // Check file exists and is within sandbox
         if !file_path.exists() {
-            return Err(UserPresetError::NotFound("Preset file not found".to_string()));
+            return Err(UserPresetError::NotFound(
+                "Preset file not found".to_string(),
+            ));
         }
         Self::ensure_within_sandbox(&file_path, &self.preset_dir)?;
 
@@ -357,10 +369,14 @@ impl UserPresetManager {
 
         // Check old exists and new doesn't
         if !old_path.exists() {
-            return Err(UserPresetError::NotFound("Source preset not found".to_string()));
+            return Err(UserPresetError::NotFound(
+                "Source preset not found".to_string(),
+            ));
         }
         if new_path.exists() {
-            return Err(UserPresetError::AlreadyExists("Destination preset already exists".to_string()));
+            return Err(UserPresetError::AlreadyExists(
+                "Destination preset already exists".to_string(),
+            ));
         }
         Self::ensure_within_sandbox(&old_path, &self.preset_dir)?;
         Self::ensure_within_sandbox(&new_path, &self.preset_dir)?;
@@ -392,10 +408,8 @@ impl UserPresetManager {
                 entry.metadata.name = new_name.to_string();
                 // Update modified timestamp
                 let metadata = fs::metadata(&new_path)?;
-                entry.metadata.modified_timestamp = metadata
-                    .modified()?
-                    .duration_since(UNIX_EPOCH)?
-                    .as_secs();
+                entry.metadata.modified_timestamp =
+                    metadata.modified()?.duration_since(UNIX_EPOCH)?.as_secs();
                 entry.metadata.file_size = metadata.len();
                 index.upsert(entry);
                 self.save_index()?;
@@ -455,7 +469,9 @@ impl UserPresetManager {
     /// Sanitize a preset name into a valid file name
     pub fn sanitize_file_name(name: &str) -> Result<String, UserPresetError> {
         if name.is_empty() {
-            return Err(UserPresetError::InvalidFilename("Preset name cannot be empty".to_string()));
+            return Err(UserPresetError::InvalidFilename(
+                "Preset name cannot be empty".to_string(),
+            ));
         }
 
         // Allow alphanumeric, spaces, hyphens, underscores
@@ -471,28 +487,30 @@ impl UserPresetManager {
             .collect();
 
         // Trim and collapse whitespace
-        let sanitized = sanitized
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let sanitized = sanitized.split_whitespace().collect::<Vec<_>>().join(" ");
 
         if sanitized.is_empty() {
-            return Err(UserPresetError::InvalidFilename("Preset name results in empty file name".to_string()));
+            return Err(UserPresetError::InvalidFilename(
+                "Preset name results in empty file name".to_string(),
+            ));
         }
 
         if sanitized.len() > MAX_FILE_NAME_LENGTH {
-            return Err(UserPresetError::InvalidFilename("Preset name too long".to_string()));
+            return Err(UserPresetError::InvalidFilename(
+                "Preset name too long".to_string(),
+            ));
         }
 
         // Check for reserved names (Windows)
         let reserved = [
             "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
-            "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8",
-            "LPT9",
+            "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
         ];
         let upper = sanitized.to_uppercase();
         if reserved.contains(&upper.as_str()) {
-            return Err(UserPresetError::InvalidFilename("Preset name is reserved".to_string()));
+            return Err(UserPresetError::InvalidFilename(
+                "Preset name is reserved".to_string(),
+            ));
         }
 
         Ok(sanitized)
@@ -501,27 +519,37 @@ impl UserPresetManager {
     /// Validate a file name for path traversal attacks
     fn validate_file_name(file_name: &str) -> Result<(), UserPresetError> {
         if file_name.is_empty() {
-            return Err(UserPresetError::InvalidFilename("Empty file name".to_string()));
+            return Err(UserPresetError::InvalidFilename(
+                "Empty file name".to_string(),
+            ));
         }
 
         // No path separators
         if file_name.contains('/') || file_name.contains('\\') {
-            return Err(UserPresetError::ValidationFailed("Path separators not allowed".to_string()));
+            return Err(UserPresetError::ValidationFailed(
+                "Path separators not allowed".to_string(),
+            ));
         }
 
         // No parent directory references
         if file_name.contains("..") {
-            return Err(UserPresetError::ValidationFailed("Parent directory references not allowed".to_string()));
+            return Err(UserPresetError::ValidationFailed(
+                "Parent directory references not allowed".to_string(),
+            ));
         }
 
         // No absolute paths
         if Path::new(file_name).is_absolute() {
-            return Err(UserPresetError::ValidationFailed("Absolute paths not allowed".to_string()));
+            return Err(UserPresetError::ValidationFailed(
+                "Absolute paths not allowed".to_string(),
+            ));
         }
 
         // No control characters
         if file_name.chars().any(|c| c.is_control()) {
-            return Err(UserPresetError::ValidationFailed("Control characters not allowed".to_string()));
+            return Err(UserPresetError::ValidationFailed(
+                "Control characters not allowed".to_string(),
+            ));
         }
 
         Ok(())
@@ -529,10 +557,10 @@ impl UserPresetManager {
 
     /// Ensure a path is within the sandbox directory
     fn ensure_within_sandbox(path: &Path, sandbox: &Path) -> Result<(), UserPresetError> {
-        // For paths that may not exist yet (e.g., destination of a rename), 
+        // For paths that may not exist yet (e.g., destination of a rename),
         // canonicalize the parent directory and check if the path would be within sandbox
         let canonical_sandbox = sandbox.canonicalize()?;
-        
+
         // Try to canonicalize the path itself first (for existing files)
         let canonical_path = match path.canonicalize() {
             Ok(p) => p,
@@ -549,7 +577,9 @@ impl UserPresetManager {
         };
 
         if !canonical_path.starts_with(&canonical_sandbox) {
-            return Err(UserPresetError::ValidationFailed("Path traversal attempt detected".to_string()));
+            return Err(UserPresetError::ValidationFailed(
+                "Path traversal attempt detected".to_string(),
+            ));
         }
 
         Ok(())
@@ -686,7 +716,10 @@ pub fn export_user_preset(file_name: &str, destination: &Path) -> Result<(), Use
 }
 
 /// Import a user preset from a file
-pub fn import_user_preset(source: &Path, new_name: Option<&str>) -> Result<String, UserPresetError> {
+pub fn import_user_preset(
+    source: &Path,
+    new_name: Option<&str>,
+) -> Result<String, UserPresetError> {
     let json = fs::read_to_string(source)?;
     let mut preset = Preset::from_json(&json)?;
 
@@ -745,8 +778,8 @@ pub fn create_user_preset_from_state(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::engine::EngineKind;
     use crate::core::element_config::MacroKnobs;
+    use crate::core::engine::EngineKind;
     use crate::core::patch::Patch;
     use crate::elements::registry::ElementRegistry;
     use tempfile::TempDir;
@@ -766,17 +799,34 @@ mod tests {
 
     #[test]
     fn test_sanitize_file_name() {
-        assert_eq!(UserPresetManager::sanitize_file_name("My Preset").unwrap(), "My Preset");
-        assert_eq!(UserPresetManager::sanitize_file_name("My/Preset").unwrap(), "My_Preset");
-        assert_eq!(UserPresetManager::sanitize_file_name("My\\Preset").unwrap(), "My_Preset");
-        assert_eq!(UserPresetManager::sanitize_file_name("My:Preset").unwrap(), "My_Preset");
-        assert_eq!(UserPresetManager::sanitize_file_name("My*Preset").unwrap(), "My_Preset");
+        assert_eq!(
+            UserPresetManager::sanitize_file_name("My Preset").unwrap(),
+            "My Preset"
+        );
+        assert_eq!(
+            UserPresetManager::sanitize_file_name("My/Preset").unwrap(),
+            "My_Preset"
+        );
+        assert_eq!(
+            UserPresetManager::sanitize_file_name("My\\Preset").unwrap(),
+            "My_Preset"
+        );
+        assert_eq!(
+            UserPresetManager::sanitize_file_name("My:Preset").unwrap(),
+            "My_Preset"
+        );
+        assert_eq!(
+            UserPresetManager::sanitize_file_name("My*Preset").unwrap(),
+            "My_Preset"
+        );
         assert_eq!(
             UserPresetManager::sanitize_file_name("  My   Preset  ").unwrap(),
             "My Preset"
         );
         assert_eq!(
-            UserPresetManager::sanitize_file_name("CON").unwrap_err().to_string(),
+            UserPresetManager::sanitize_file_name("CON")
+                .unwrap_err()
+                .to_string(),
             "Invalid filename: Preset name is reserved"
         );
     }
@@ -942,7 +992,7 @@ mod tests {
         let user_entries = index.filter_by_factory(false);
         assert_eq!(user_entries.len(), 1);
         assert_eq!(user_entries[0].metadata.name, "Persist Test");
-        
+
         // Keep temp_dir alive until end of test
         drop(temp_dir);
     }
@@ -1027,6 +1077,9 @@ mod tests {
         assert_eq!(preset.patch.macro_knobs.reactivity, 0.7);
         assert_eq!(preset.patch.macro_knobs.state, 0.2);
         assert_eq!(preset.patch.macro_knobs.radiance, 0.8);
-        assert_eq!(preset.patch.get_engine_kind(), Some(EngineKind::Subtractive));
+        assert_eq!(
+            preset.patch.get_engine_kind(),
+            Some(EngineKind::Subtractive)
+        );
     }
 }

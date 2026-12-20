@@ -1356,8 +1356,12 @@ mod program_list_tests {
         assert_eq!(prog, Some(94)); // Plutonium
 
         // Not found
-        assert!(program_list.find_program_number("nonexistent.json", true).is_none());
-        assert!(program_list.find_program_number("factory_026.json", false).is_none());
+        assert!(program_list
+            .find_program_number("nonexistent.json", true)
+            .is_none());
+        assert!(program_list
+            .find_program_number("factory_026.json", false)
+            .is_none());
     }
 
     #[test]

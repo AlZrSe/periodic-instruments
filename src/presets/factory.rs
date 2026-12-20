@@ -126,7 +126,10 @@ mod tests {
         assert_eq!(presets.len(), 94);
 
         // Check all atomic numbers 1-94 present exactly once
-        let mut atomic_numbers: Vec<u8> = presets.iter().map(|p| p.patch.element_atomic_number).collect();
+        let mut atomic_numbers: Vec<u8> = presets
+            .iter()
+            .map(|p| p.patch.element_atomic_number)
+            .collect();
         atomic_numbers.sort();
         assert_eq!(atomic_numbers, (1..=94).collect::<Vec<u8>>());
 
@@ -153,7 +156,10 @@ mod tests {
             assert_eq!(entry.metadata.period, spec.period);
             assert_eq!(entry.metadata.block, spec.block);
             assert!(entry.metadata.is_factory);
-            assert_eq!(entry.file_name, format!("factory_{:03}.json", spec.atomic_number));
+            assert_eq!(
+                entry.file_name,
+                format!("factory_{:03}.json", spec.atomic_number)
+            );
         }
     }
 
@@ -176,7 +182,11 @@ mod tests {
         // No other element should have dual mode
         for z in 2..=94 {
             let preset = get_factory_preset(z).unwrap();
-            assert!(!preset.patch.hydrogen_dual_mode, "Element {} has dual_mode=true", z);
+            assert!(
+                !preset.patch.hydrogen_dual_mode,
+                "Element {} has dual_mode=true",
+                z
+            );
         }
     }
 
@@ -185,10 +195,16 @@ mod tests {
         // Check a few elements have correct engine kinds
         // Per engine_for_category mapping in engine_factory.rs
         let preset_h = get_factory_preset(1).unwrap(); // Hydrogen - AlkaliMetal -> Subtractive
-        assert_eq!(preset_h.patch.get_engine_kind(), Some(EngineKind::Subtractive));
+        assert_eq!(
+            preset_h.patch.get_engine_kind(),
+            Some(EngineKind::Subtractive)
+        );
 
         let preset_fe = get_factory_preset(26).unwrap(); // Iron - TransitionMetal -> Subtractive
-        assert_eq!(preset_fe.patch.get_engine_kind(), Some(EngineKind::Subtractive));
+        assert_eq!(
+            preset_fe.patch.get_engine_kind(),
+            Some(EngineKind::Subtractive)
+        );
 
         // Boron (Z=5) is Metalloid -> FM
         let preset_b = get_factory_preset(5).unwrap();
@@ -196,11 +212,17 @@ mod tests {
 
         // Neon (Z=10) is NobleGas -> Subtractive (per engine_factory.rs)
         let preset_ne = get_factory_preset(10).unwrap();
-        assert_eq!(preset_ne.patch.get_engine_kind(), Some(EngineKind::Subtractive));
+        assert_eq!(
+            preset_ne.patch.get_engine_kind(),
+            Some(EngineKind::Subtractive)
+        );
 
         // Carbon (Z=6) is Nonmetal -> Subtractive
         let preset_c = get_factory_preset(6).unwrap();
-        assert_eq!(preset_c.patch.get_engine_kind(), Some(EngineKind::Subtractive));
+        assert_eq!(
+            preset_c.patch.get_engine_kind(),
+            Some(EngineKind::Subtractive)
+        );
 
         // Uranium (Z=92) is Actinide -> Granular
         let preset_u = get_factory_preset(92).unwrap();

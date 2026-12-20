@@ -5,8 +5,8 @@
 //! serialization with schema versioning.
 
 use crate::core::patch::Patch;
-use crate::elements::spec::ElementSpec;
 use crate::elements::registry::ElementRegistry;
+use crate::elements::spec::ElementSpec;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -199,7 +199,10 @@ impl Preset {
 
     /// Check if this is a factory preset
     pub fn is_factory(&self) -> bool {
-        self.metadata.as_ref().map(|m| m.is_factory).unwrap_or(false)
+        self.metadata
+            .as_ref()
+            .map(|m| m.is_factory)
+            .unwrap_or(false)
     }
 
     /// Get the patch reference
@@ -281,8 +284,16 @@ impl PresetIndex {
             .values()
             .filter(|entry| {
                 entry.metadata.name.to_lowercase().contains(&query_lower)
-                    || entry.metadata.element_symbol.to_lowercase().contains(&query_lower)
-                    || entry.metadata.element_name.to_lowercase().contains(&query_lower)
+                    || entry
+                        .metadata
+                        .element_symbol
+                        .to_lowercase()
+                        .contains(&query_lower)
+                    || entry
+                        .metadata
+                        .element_name
+                        .to_lowercase()
+                        .contains(&query_lower)
             })
             .collect()
     }
@@ -362,7 +373,10 @@ impl PresetIndex {
                         || e.metadata.element_symbol.to_lowercase().contains(&q_lower)
                         || e.metadata.element_name.to_lowercase().contains(&q_lower)
                         || e.metadata.author.to_lowercase().contains(&q_lower)
-                        || e.metadata.tags.iter().any(|t| t.to_lowercase().contains(&q_lower))
+                        || e.metadata
+                            .tags
+                            .iter()
+                            .any(|t| t.to_lowercase().contains(&q_lower))
                 });
             }
         }
@@ -388,7 +402,10 @@ mod tests {
         let restored = Preset::from_json(&json).unwrap();
 
         assert_eq!(preset.schema_version, restored.schema_version);
-        assert_eq!(preset.patch.element_atomic_number, restored.patch.element_atomic_number);
+        assert_eq!(
+            preset.patch.element_atomic_number,
+            restored.patch.element_atomic_number
+        );
         assert_eq!(preset.patch.macro_knobs, restored.patch.macro_knobs);
         assert_eq!(preset.patch.name, restored.patch.name);
     }
@@ -568,7 +585,14 @@ mod tests {
         assert_eq!(results[0].metadata.element_symbol, "Fe");
 
         // Combined filter
-        let results = index.filter(Some(8), Some(4), Some('d'), Some(GroupCategory::TransitionMetal), None, None);
+        let results = index.filter(
+            Some(8),
+            Some(4),
+            Some('d'),
+            Some(GroupCategory::TransitionMetal),
+            None,
+            None,
+        );
         assert_eq!(results.len(), 1);
     }
 

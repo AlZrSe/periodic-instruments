@@ -72,7 +72,8 @@ impl Sandbox for EditorState {
             }
             EditorMessage::LoadPreset(name) => {
                 // Forward to browser
-                self.browser.update(BrowserViewMessage::PresetSelected(name));
+                self.browser
+                    .update(BrowserViewMessage::PresetSelected(name));
             }
             EditorMessage::None => {}
         }
@@ -90,13 +91,9 @@ impl Sandbox for EditorState {
             EditorTab::Browser => self.browser.view().map(EditorMessage::Browser),
         };
 
-        let layout = column![
-            text("Periodic Instruments").size(24),
-            tab_bar,
-            content,
-        ]
-        .spacing(8)
-        .padding(8);
+        let layout = column![text("Periodic Instruments").size(24), tab_bar, content,]
+            .spacing(8)
+            .padding(8);
 
         container(layout)
             .width(Length::Fill)
@@ -116,11 +113,7 @@ pub const MIN_WIDTH: u32 = 800;
 pub const MIN_HEIGHT: u32 = 600;
 
 /// Helper for tab buttons
-fn tab_button<'a>(
-    label: &'a str,
-    tab: EditorTab,
-    active: EditorTab,
-) -> Element<'a, EditorMessage> {
+fn tab_button<'a>(label: &'a str, tab: EditorTab, active: EditorTab) -> Element<'a, EditorMessage> {
     let is_active = tab == active;
 
     button(text(label).size(14))

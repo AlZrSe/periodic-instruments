@@ -255,7 +255,10 @@ impl PeriodicInstrumentsProcessor {
 
     /// Load a factory preset by program number (1–94)
     /// Sends ParamEvent::LoadPreset to be applied at next block boundary
-    pub fn load_factory_program(&self, program_number: usize) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn load_factory_program(
+        &self,
+        program_number: usize,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         if !(1..=94).contains(&program_number) {
             return Err("Invalid factory program number (1-94)".into());
         }
@@ -280,7 +283,9 @@ impl PeriodicInstrumentsProcessor {
 
         // Send to audio thread
         self.param_sender
-            .try_send(crate::plugin::processor::ParamEvent::LoadPreset(Box::new(patch)))
+            .try_send(crate::plugin::processor::ParamEvent::LoadPreset(Box::new(
+                patch,
+            )))
             .map_err(|e| format!("Failed to send preset load event: {}", e).into())
     }
 
@@ -867,7 +872,10 @@ impl PeriodicInstrumentsProcessor {
 
     /// Apply a Patch directly without VST3 serialization round-trip
     /// Used by audio thread for ParamEvent::LoadPreset (block-boundary apply)
-    fn set_component_state_from_patch(&mut self, patch: &crate::core::patch::Patch) -> Result<(), Box<dyn std::error::Error>> {
+    fn set_component_state_from_patch(
+        &mut self,
+        patch: &crate::core::patch::Patch,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         // Validate patch version
         if patch.preset_version > 1 {
             #[cfg(debug_assertions)]
