@@ -12,7 +12,7 @@ use crate::presets::model::{Preset, PresetIndex, PresetIndexEntry, PresetMetadat
 use directories::ProjectDirs;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 use thiserror::Error;
 
 /// Maximum allowed preset file size (10 MB)
@@ -592,7 +592,7 @@ impl Default for UserPresetManager {
     }
 }
 
-/// Module-level free functions for easy access without managing UserPresetManager directly
+// Module-level free functions for easy access without managing UserPresetManager directly
 
 /// Get the user preset directory
 pub fn get_user_preset_dir() -> Result<PathBuf, UserPresetError> {
@@ -612,7 +612,7 @@ pub fn load_index() -> Result<PresetIndex, UserPresetError> {
 
 /// Save the preset index to disk
 pub fn save_index() -> Result<(), UserPresetError> {
-    let mut manager = UserPresetManager::new()?;
+    let manager = UserPresetManager::new()?;
     manager.save_index()
 }
 
@@ -650,14 +650,14 @@ pub fn load_user_preset(file_name: &str) -> Result<Preset, UserPresetError> {
 }
 
 /// Save a user preset to file
-pub fn save_user_preset(preset: &Preset, file_name: &str) -> Result<(), UserPresetError> {
+pub fn save_user_preset(preset: &Preset, _file_name: &str) -> Result<(), UserPresetError> {
     let mut manager = UserPresetManager::new()?;
     manager.save_preset(preset, false)?;
     Ok(())
 }
 
 /// Overwrite an existing user preset
-pub fn overwrite_user_preset(preset: &Preset, file_name: &str) -> Result<(), UserPresetError> {
+pub fn overwrite_user_preset(preset: &Preset, _file_name: &str) -> Result<(), UserPresetError> {
     let mut manager = UserPresetManager::new()?;
     manager.save_preset(preset, true)?;
     Ok(())
@@ -721,7 +721,7 @@ pub fn import_user_preset(
     new_name: Option<&str>,
 ) -> Result<String, UserPresetError> {
     let json = fs::read_to_string(source)?;
-    let mut preset = Preset::from_json(&json)?;
+    let preset = Preset::from_json(&json)?;
 
     // Determine filename
     let manager = UserPresetManager::new()?;
@@ -739,6 +739,7 @@ pub fn import_user_preset(
 }
 
 /// Create a user preset from current plugin state
+#[allow(clippy::too_many_arguments)]
 pub fn create_user_preset_from_state(
     name: String,
     author: String,
@@ -762,7 +763,7 @@ pub fn create_user_preset_from_state(
         midi_learn_bindings,
     );
 
-    let mut preset = Preset::new(patch, &spec, false);
+    let mut preset = Preset::new(patch, spec, false);
     preset.patch.name = name;
     preset.patch.author = author;
     preset.patch.version = 1;
@@ -1056,7 +1057,7 @@ mod tests {
     fn test_create_user_preset_from_state() {
         let spec = ElementRegistry::get(79).unwrap(); // Gold
         let macro_knobs = MacroKnobs::new(0.3, 0.7, 0.2, 0.8);
-        let element_patch = crate::elements::factory::create_patch(&spec, macro_knobs);
+        let element_patch = crate::elements::factory::create_patch(spec, macro_knobs);
 
         let preset = create_user_preset_from_state(
             "Gold Pad".to_string(),
@@ -1072,7 +1073,7 @@ mod tests {
 
         assert_eq!(preset.patch.name, "Gold Pad");
         assert_eq!(preset.patch.element_atomic_number, 79);
-        assert_eq!(preset.patch.hydrogen_dual_mode, false);
+        assert!(!preset.patch.hydrogen_dual_mode);
         assert_eq!(preset.patch.macro_knobs.mass, 0.3);
         assert_eq!(preset.patch.macro_knobs.reactivity, 0.7);
         assert_eq!(preset.patch.macro_knobs.state, 0.2);

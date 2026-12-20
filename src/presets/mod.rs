@@ -13,9 +13,6 @@ pub mod user;
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::elements::registry::ElementRegistry;
-
     #[test]
     fn test_preset_module_compiles() {
         // Just ensure the module compiles

@@ -336,7 +336,7 @@ pub fn map_emission_color(color: EmissionColor) -> ColorMapping {
 /// - Valence → Harmonic count / layer count
 pub fn map_valence(valence: u8) -> ValenceMapping {
     // Valence 1–8 (typical range)
-    let v = valence.clamp(1, 8) as u8;
+    let v = valence.clamp(1, 8);
 
     // Harmonic count: roughly 2x valence, clamped to 1–16
     let harmonic_count = (v as u16 * 2).clamp(1, 16) as u8;
@@ -364,7 +364,7 @@ fn octave_wrap_semitones(semitones: f32) -> f32 {
 }
 
 /// Complete element patch generated from ElementSpec + macro knobs
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct ElementPatch {
     /// Base oscillator configuration
     pub oscillator: OscillatorPatch,
@@ -491,18 +491,6 @@ impl Default for EnvelopePatch {
             base_release: 1.0,
             speed_mult: 1.0,
             decay_release_mult: 1.0,
-        }
-    }
-}
-
-impl Default for ElementPatch {
-    fn default() -> Self {
-        Self {
-            oscillator: OscillatorPatch::default(),
-            filter: FilterPatch::default(),
-            envelope: EnvelopePatch::default(),
-            fx_chain: FxChainPatch::default(),
-            macro_mod: MacroModRanges::default(),
         }
     }
 }

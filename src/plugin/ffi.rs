@@ -20,7 +20,7 @@ trait RustCallbacks: Send + Sync {
 
 // Implementation of RustCallbacks using the plugin's parameter system
 struct VstguiCallbacks {
-    params: Arc<PeriodicInstrumentsParams>,
+    _params: Arc<PeriodicInstrumentsParams>,
     param_values: Arc<ParameterValues>,
     param_sender: Sender<ParamEvent>,
 }
@@ -102,7 +102,7 @@ pub fn init_vstgui_editor(
     param_sender: Sender<ParamEvent>,
 ) {
     let callbacks = Arc::new(VstguiCallbacks {
-        params,
+        _params: params,
         param_values,
         param_sender,
     });

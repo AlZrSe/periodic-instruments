@@ -4,12 +4,10 @@
 //! generated on-demand from the ElementRegistry and ElementSpec data,
 //! ensuring they always match the current element definitions.
 
-use crate::core::engine::EngineKind;
 use crate::core::engine_factory::engine_for_category;
 use crate::core::patch::Patch;
 use crate::elements::factory::{create_patch, get_element_category};
 use crate::elements::registry::ElementRegistry;
-use crate::elements::spec::ElementSpec;
 use crate::presets::model::{Preset, PresetIndexEntry, PresetMetadata};
 
 /// Get a factory preset for the given atomic number (1–94)

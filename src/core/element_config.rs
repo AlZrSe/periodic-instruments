@@ -568,13 +568,13 @@ mod tests {
         let res_neutral = params.effective_resonance();
 
         // High reactivity = higher resonance
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(0.5, 1.0, 0.5, 0.5));
         let res_high = params.effective_resonance();
         assert!(res_high > res_neutral);
 
         // High mass = higher resonance
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(1.0, 0.5, 0.5, 0.5));
         let res_mass = params.effective_resonance();
         assert!(res_mass > res_neutral);
@@ -588,13 +588,13 @@ mod tests {
         let attack_neutral = params.effective_attack();
 
         // High reactivity = faster attack (shorter)
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(0.5, 1.0, 0.5, 0.5));
         let attack_fast = params.effective_attack();
         assert!(attack_fast < attack_neutral);
 
         // Low reactivity = slower attack
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(0.5, 0.0, 0.5, 0.5));
         let attack_slow = params.effective_attack();
         assert!(attack_slow > attack_neutral);
@@ -608,13 +608,13 @@ mod tests {
         let decay_neutral = params.effective_decay();
 
         // High mass = longer decay
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(1.0, 0.5, 0.5, 0.5));
         let decay_long = params.effective_decay();
         assert!(decay_long > decay_neutral);
 
         // Low mass = shorter decay
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(0.0, 0.5, 0.5, 0.5));
         let decay_short = params.effective_decay();
         assert!(decay_short < decay_neutral);
@@ -628,13 +628,13 @@ mod tests {
         let sustain_neutral = params.effective_sustain();
 
         // High state = higher sustain
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(0.5, 0.5, 1.0, 0.5));
         let sustain_high = params.effective_sustain();
         assert!(sustain_high > sustain_neutral);
 
         // Low state = lower sustain
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(0.5, 0.5, 0.0, 0.5));
         let sustain_low = params.effective_sustain();
         assert!(sustain_low < sustain_neutral);
@@ -648,7 +648,7 @@ mod tests {
         let release_neutral = params.effective_release();
 
         // High mass = longer release
-        let mut params =
+        let params =
             VoiceParams::from_patch(create_test_patch(), MacroKnobs::new(1.0, 0.5, 0.5, 0.5));
         let release_long = params.effective_release();
         assert!(release_long > release_neutral);
@@ -657,7 +657,7 @@ mod tests {
     #[test]
     fn test_parameter_clamping() {
         let patch = create_test_patch();
-        let mut params = VoiceParams::from_patch(patch, MacroKnobs::new(1.0, 1.0, 1.0, 1.0));
+        let params = VoiceParams::from_patch(patch, MacroKnobs::new(1.0, 1.0, 1.0, 1.0));
 
         // Test extreme values don't cause NaN/Inf
         let cutoff = params.effective_cutoff();

@@ -268,7 +268,7 @@ impl PeriodicInstrumentsProcessor {
         let spec = crate::elements::registry::ElementRegistry::get(atomic_number)
             .ok_or("Element not found")?;
         let macro_knobs = crate::core::element_config::MacroKnobs::DEFAULT;
-        let element_patch = crate::elements::factory::create_patch(&spec, macro_knobs);
+        let element_patch = crate::elements::factory::create_patch(spec, macro_knobs);
         let category = crate::elements::factory::get_element_category(atomic_number);
         let engine_kind = crate::core::engine_factory::engine_for_category(category);
 

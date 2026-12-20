@@ -160,9 +160,7 @@ impl VoiceEngine for FMEngine {
             {
                 self.active = false;
                 self.in_release = false;
-                for j in (i * 2)..output.len() {
-                    output[j] = 0.0;
-                }
+                output[(i * 2)..].fill(0.0);
                 break;
             }
 
@@ -274,10 +272,12 @@ mod tests {
     #[test]
     fn test_ratio_from_radiance() {
         let mut engine = FMEngine::new(44100.0);
-        let mut params = VoiceParams::default();
+        let mut params = VoiceParams {
+            radiance: 0.0,
+            ..Default::default()
+        };
 
         // Radiance 0.0 → ratio 0.5
-        params.radiance = 0.0;
         engine.update_params(&params);
         assert!((engine.ratio - 0.5).abs() < 0.001);
 
@@ -295,10 +295,12 @@ mod tests {
     #[test]
     fn test_mod_index_from_reactivity() {
         let mut engine = FMEngine::new(44100.0);
-        let mut params = VoiceParams::default();
+        let mut params = VoiceParams {
+            reactivity: 0.0,
+            ..Default::default()
+        };
 
         // Reactivity 0.0 → index 0.0
-        params.reactivity = 0.0;
         engine.update_params(&params);
         assert!((engine.mod_index - 0.0).abs() < 0.001);
 
@@ -316,10 +318,12 @@ mod tests {
     #[test]
     fn test_render_produces_signal() {
         let mut engine = FMEngine::new(44100.0);
-        let mut params = VoiceParams::default();
-        params.master_gain = 1.0;
-        params.reactivity = 0.5; // Some modulation
-        params.radiance = 0.5; // Ratio 1.0
+        let params = VoiceParams {
+            master_gain: 1.0,
+            reactivity: 0.5, // Some modulation
+            radiance: 0.5,   // Ratio 1.0
+            ..Default::default()
+        };
         let mut output = [0.0f32; 1024];
 
         engine.note_on(69, 127, &params); // A4
@@ -333,13 +337,15 @@ mod tests {
     fn test_different_ratios_produce_different_spectra() {
         let mut engine1 = FMEngine::new(44100.0);
         let mut engine2 = FMEngine::new(44100.0);
-        let mut params = VoiceParams::default();
-        params.master_gain = 1.0;
-        params.reactivity = 1.0; // Max modulation
+        let mut params = VoiceParams {
+            master_gain: 1.0,
+            reactivity: 1.0, // Max modulation
+            radiance: 0.0,   // Ratio 0.5
+            ..Default::default()
+        };
         let mut output = [0.0f32; 1024];
 
         // Ratio 0.5 (radiance 0.0)
-        params.radiance = 0.0;
         engine1.note_on(69, 127, &params);
         engine1.render_block(&mut output, &params, 512);
         let rms1 = (output.iter().map(|x| x * x).sum::<f32>() / output.len() as f32).sqrt();

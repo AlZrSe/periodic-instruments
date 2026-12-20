@@ -2856,9 +2856,12 @@ mod tests {
         assert_eq!(HYDROGEN.emission_color, EmissionColor::Violet);
 
         // State, radioactivity and dual mode (AC-028-003)
-        assert!(!HYDROGEN.is_radioactive); // Stable isotopes exist
-        assert!(HYDROGEN.half_life.is_nan()); // Stable
-        assert!(HYDROGEN.dual_mode); // Only Hydrogen
+        let is_radioactive = HYDROGEN.is_radioactive;
+        let half_life = HYDROGEN.half_life;
+        let dual_mode = HYDROGEN.dual_mode;
+        assert!(!is_radioactive); // Stable isotopes exist
+        assert!(half_life.is_nan()); // Stable
+        assert!(dual_mode); // Only Hydrogen
 
         // Sound-design fields (AC-028-004) — exact match with docs/elements.md
         assert_eq!(
@@ -3223,7 +3226,8 @@ mod tests {
             }
         }
         assert_eq!(count, 1, "Exactly one element should have dual_mode=true");
-        assert!(HYDROGEN.dual_mode, "Hydrogen must have dual_mode=true");
+        let hydrogen_dual_mode = HYDROGEN.dual_mode;
+        assert!(hydrogen_dual_mode, "Hydrogen must have dual_mode=true");
     }
 
     /// Test: All 94 elements have emission_color set (even None)
@@ -3243,10 +3247,10 @@ mod tests {
         use serde_json::{from_str, to_string, Value};
 
         for spec in ALL_ELEMENTS {
-            let json =
-                to_string(spec).expect(&format!("Z={} failed to serialize", spec.atomic_number));
-            let value: Value =
-                from_str(&json).expect(&format!("Z={} failed to parse JSON", spec.atomic_number));
+            let json = to_string(spec)
+                .unwrap_or_else(|e| panic!("Z={} failed to serialize: {}", spec.atomic_number, e));
+            let value: Value = from_str(&json)
+                .unwrap_or_else(|e| panic!("Z={} failed to parse JSON: {}", spec.atomic_number, e));
 
             // Verify key fields roundtrip correctly via Value
             assert_eq!(

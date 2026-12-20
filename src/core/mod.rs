@@ -359,7 +359,7 @@ pub mod voice_manager {
             let current_category = crate::elements::factory::ElementCategory::AlkaliMetal;
 
             // Initialize channel-to-voice lookup (MAX_VOICES = no voice assigned)
-            let mut channel_to_voice = [MAX_VOICES; 16];
+            let channel_to_voice = [MAX_VOICES; 16];
 
             Self {
                 voices: core::array::from_fn(|_| Voice::new()),
