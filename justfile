@@ -14,12 +14,14 @@ help:
 build:
 	cargo build --release
 
-# Build release and package VST3 bundle folder
+# Build release and package VST3 bundle folder (uses packaging script)
 bundle: build
 	@echo "Packaging VST3 bundle..."
-	@mkdir -p "target/release/Periodic Instruments.vst3/Contents/x86_64-win"
-	@cp -f target/release/periodic_instruments.dll "target/release/Periodic Instruments.vst3/Contents/x86_64-win/Periodic Instruments.vst3"
-	@cp -f target/release/periodic_instruments.dll "target/release/Periodic Instruments.vst3/Contents/x86_64-win/Periodic Instruments.dll"
+	@if command -v bash >/dev/null 2>&1; then \
+		bash scripts/package_vst3.sh --platform auto --out-dir target/release; \
+	else \
+		pwsh scripts/package_vst3.ps1 -Platform auto -OutDir target/release; \
+	fi
 	@echo "VST3 bundle ready: target/release/Periodic Instruments.vst3/"
 
 # Build with debug symbols
@@ -60,7 +62,31 @@ test-headless-windows: build
 # --- CI Simulation ---
 
 # Simulate CI build and test locally (Linux-like)
-ci-local: build test test-headless clippy fmt
+ci-local: build test test-headless clippy fmt audit
+
+# Package VST3 bundle for specific platform
+package-windows: build
+	@pwsh scripts/package_vst3.ps1 -Platform windows -OutDir target/release
+
+package-linux: build
+	@bash scripts/package_vst3.sh --platform linux --out-dir target/release
+
+# Verify VST3 bundle structure
+verify-bundle:
+	@if command -v bash >/dev/null 2>&1; then \
+		BUNDLE="target/release/Periodic Instruments.vst3"; \
+		echo "=== Bundle Contents ==="; \
+		find "$BUNDLE" -type f | sort; \
+		echo ""; \
+		echo "=== moduleinfo.json ==="; \
+		cat "$BUNDLE/Contents/Resources/moduleinfo.json"; \
+		echo ""; \
+		if command -v jq >/dev/null 2>&1; then \
+			jq empty "$BUNDLE/Contents/Resources/moduleinfo.json" && echo "JSON: VALID"; \
+		else \
+			python3 -m json.tool "$BUNDLE/Contents/Resources/moduleinfo.json" > /dev/null && echo "JSON: VALID"; \
+		fi; \
+	fi
 
 # --- Code Quality ---
 

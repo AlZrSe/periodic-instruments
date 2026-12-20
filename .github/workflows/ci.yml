@@ -1,6 +1,7 @@
 # CI Workflow for Periodic Instruments
 # Runs on every push and PR to main
-# Includes: build, headless plugin host tests, clippy, fmt
+# Includes: build, package, headless plugin host tests, clippy, fmt, audit, bench
+# All quality gates are BLOCKING (no || true, no continue-on-error)
 
 name: CI
 
@@ -15,10 +16,13 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
+  # ------------------------------------------------------------
+  # Build Release (Windows + Linux)
+  # ------------------------------------------------------------
   build:
     name: Build Release (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -38,7 +42,7 @@ jobs:
           ls -la vst3sdk/public.sdk/
           ls -la vst3sdk/vstgui4/
 
-      # --- Setup Rust ---
+      # --- Setup Rust (pinned via rust-toolchain.toml) ---
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -81,7 +85,8 @@ jobs:
             libxinerama-dev \
             libxcursor-dev \
             libxrandr-dev \
-            libxxf86vm-dev
+            libxxf86vm-dev \
+            jq
           # Ensure pkg-config can find ALSA
           export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:${PKG_CONFIG_PATH}"
 
@@ -90,37 +95,46 @@ jobs:
         if: matrix.os == 'windows-latest'
         uses: ilammy/msvc-dev-cmd@v1
 
-      # --- Build VSTGUI via CMake (debug configure + build) ---
-      - name: Build VSTGUI via CMake (debug configure)
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          cd target/vstgui_build/release
-          cmake ../../.. -DCMAKE_BUILD_TYPE=Release -DVST3_SDK=../../../vst3sdk 2>&1 | head -100
-        continue-on-error: true
-      
-      - name: Build VSTGUI via CMake (debug build)
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          cd target/vstgui_build/release
-          cmake --build . --config Release --target periodic_instruments_editor --verbose 2>&1 | head -100
-        continue-on-error: true
+      # --- Build ---
+      - name: Build release
+        run: cargo build --release --all-features
+        timeout-minutes: 15
 
-      # --- Build Headless Test Example (disabled - requires VSTGUI editor lib) ---
-      - name: Build headless test example
-        run: echo "Skipping headless test example build in CI"
-
-      # --- Create VST3 Bundle ---
-      - name: Create VST3 bundle
+      # --- Package VST3 Bundle (using packaging script) ---
+      - name: Package VST3 bundle
         shell: bash
         run: |
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            mkdir -p "target/release/Periodic Instruments.vst3/Contents/x86_64-win"
-            mkdir -p "target/release/Periodic Instruments.vst3/Contents/Resources"
-            cp "target/release/periodic_instruments.dll" "target/release/Periodic Instruments.vst3/Contents/x86_64-win/Periodic Instruments.dll" 2>/dev/null || true
+          chmod +x scripts/package_vst3.sh
+          ./scripts/package_vst3.sh --platform ${{ matrix.os == 'windows-latest' && 'windows' || 'linux' }} --out-dir target/release
+
+      # --- Verify Bundle Structure ---
+      - name: Verify VST3 bundle structure
+        shell: bash
+        run: |
+          BUNDLE="target/release/Periodic Instruments.vst3"
+          echo "=== Bundle Contents ==="
+          find "$BUNDLE" -type f | sort
+          echo ""
+          echo "=== moduleinfo.json ==="
+          cat "$BUNDLE/Contents/Resources/moduleinfo.json"
+          echo ""
+          # Validate JSON
+          if command -v jq &> /dev/null; then
+            jq empty "$BUNDLE/Contents/Resources/moduleinfo.json" && echo "JSON: VALID"
           else
-            mkdir -p "target/release/Periodic Instruments.vst3/Contents/x86_64-linux"
-            mkdir -p "target/release/Periodic Instruments.vst3/Contents/Resources"
-            cp "target/release/libperiodic_instruments.so" "target/release/Periodic Instruments.vst3/Contents/x86_64-linux/libPeriodicInstruments.so"
+            python3 -m json.tool "$BUNDLE/Contents/Resources/moduleinfo.json" > /dev/null && echo "JSON: VALID"
+          fi
+          # Verify binary exists
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            BIN="$BUNDLE/Contents/x86_64-win/Periodic Instruments.dll"
+          else
+            BIN="$BUNDLE/Contents/x86_64-linux/libPeriodicInstruments.so"
+          fi
+          if [ -f "$BIN" ] && [ -s "$BIN" ]; then
+            echo "Binary: PRESENT ($(stat -c%s "$BIN" 2>/dev/null || stat -f%z "$BIN") bytes)"
+          else
+            echo "ERROR: Binary not found or empty at $BIN"
+            exit 1
           fi
 
       # --- Upload build artifacts ---
@@ -131,10 +145,13 @@ jobs:
           path: target/release/Periodic Instruments.vst3
           retention-days: 1
 
+  # ------------------------------------------------------------
+  # Headless Plugin Host Tests (BLOCKING)
+  # ------------------------------------------------------------
   headless-tests:
     name: Headless Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     needs: build
     strategy:
       fail-fast: false
@@ -207,7 +224,6 @@ jobs:
             libxcursor-dev \
             libxrandr-dev \
             libxxf86vm-dev
-          # Ensure pkg-config can find ALSA
           export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:${PKG_CONFIG_PATH}"
 
       # --- System Dependencies (Windows) ---
@@ -222,10 +238,9 @@ jobs:
           name: build-${{ matrix.os }}
           path: target/release
 
-      # --- Run Headless Plugin Host Tests (with retry logic) ---
+      # --- Run Headless Plugin Host Tests (NO continue-on-error) ---
       - name: Run headless plugin host tests
         id: headless_test
-        continue-on-error: true
         run: |
           max_attempts=2
           attempt=1
@@ -246,7 +261,7 @@ jobs:
           done
           echo "All attempts failed"
           exit 1
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           RUST_TEST_THREADS: 1
 
@@ -261,7 +276,7 @@ jobs:
 
       # --- Upload logs on failure ---
       - name: Upload failure logs
-        if: failure() && steps.headless_test.outcome == 'failure'
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.log_artifact }}
@@ -271,17 +286,13 @@ jobs:
             core.*
           retention-days: 30
 
-      # --- Fail job if headless tests failed ---
-      - name: Check headless test result
-        if: steps.headless_test.outcome == 'failure'
-        run: |
-          echo "Headless plugin host tests failed (non-blocking)!"
-
-  # --- Code Quality Checks ---
+  # ------------------------------------------------------------
+  # Code Quality: Clippy (BLOCKING - no || true)
+  # ------------------------------------------------------------
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -295,19 +306,137 @@ jobs:
             target
           key: ubuntu-cargo-clippy-${{ hashFiles('**/Cargo.lock') }}
       - name: Run clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings || true
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
-  # --- Summary ---
+  # ------------------------------------------------------------
+  # Code Quality: Format Check (BLOCKING)
+  # ------------------------------------------------------------
+  fmt:
+    name: Format Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Run cargo fmt --check
+        run: cargo fmt --check
+
+  # ------------------------------------------------------------
+  # Security Audit (BLOCKING on unignored vulnerabilities)
+  # ------------------------------------------------------------
+  audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ubuntu-cargo-audit-${{ hashFiles('**/Cargo.lock') }}
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Run cargo audit
+        run: cargo audit --deny warnings
+
+  # ------------------------------------------------------------
+  # Performance Benchmarks (run on PRs, compare against baseline)
+  # ------------------------------------------------------------
+  bench:
+    name: Benchmarks (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Needed for baseline comparison
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-cargo-bench-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            windows-cargo-bench-
+
+      - name: Run Benchmarks
+        id: bench
+        run: |
+          cargo bench --bench voice_manager -- --output-format json > criterion_results.json
+
+      - name: Download Baseline Artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: perf-baseline-latest
+          path: baseline/
+        continue-on-error: true
+
+      - name: Compare Against Baseline (BLOCKING on >10% regression)
+        if: github.event_name == 'pull_request' && hashFiles('baseline/baseline_results.json') != ''
+        run: |
+          python scripts/compare_benchmarks.py \
+            --current criterion_results.json \
+            --baseline baseline/baseline_results.json \
+            --threshold 0.10 \
+            --noise-floor 0.03
+
+      - name: Upload Benchmark Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: criterion-results-${{ github.run_id }}
+          path: |
+            criterion_results.json
+            target/criterion/**/report/*
+          retention-days: 30
+
+      - name: Upload Baseline on Tag Push
+        if: startsWith(github.ref, 'refs/tags/perf-baseline-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-baseline-latest
+          path: criterion_results.json
+          retention-days: 365
+
+  # ------------------------------------------------------------
+  # CI Summary - FAILS if any required job fails
+  # ------------------------------------------------------------
   summary:
     name: CI Summary
     runs-on: ubuntu-latest
-    needs: [build, headless-tests, clippy]
+    needs: [build, headless-tests, clippy, fmt, audit, bench]
     if: always()
+    timeout-minutes: 2
     steps:
-      - name: Check all jobs passed
+      - name: Check all required jobs passed
         run: |
-          if [ "${{ needs.build.result }}" != "success" ]; then
-            echo "Build failed"
+          REQUIRED_JOBS=("build" "headless-tests" "clippy" "fmt" "audit" "bench")
+          FAILED=0
+          for job in "${REQUIRED_JOBS[@]}"; do
+            RESULT="${{ needs.$job.result }}"
+            echo "Job $job: $RESULT"
+            if [ "$RESULT" != "success" ]; then
+              echo "::error::Required job '$job' failed with result: $RESULT"
+              FAILED=1
+            fi
+          done
+          if [ $FAILED -eq 1 ]; then
+            echo "::error::One or more required CI jobs failed. Merge blocked."
             exit 1
           fi
-          echo "Build passed!"
+          echo "All required CI jobs passed."
