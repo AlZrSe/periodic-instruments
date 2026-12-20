@@ -275,6 +275,11 @@ fn lib_candidates(
                 .join("vst3sdk")
                 .join("vstgui4")
                 .join("vstgui")
+                .join("lib"),
+            build_dir
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
                 .join("lib")
                 .join(cmake_profile),
             build_dir
@@ -288,6 +293,11 @@ fn lib_candidates(
     } else {
         // vstgui_uidescription
         vec![
+            build_dir
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
+                .join("uidescription"),
             build_dir
                 .join("vst3sdk")
                 .join("vstgui4")

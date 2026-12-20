@@ -70,6 +70,7 @@ fn create_worst_case_fx_processor(sample_rate: f32) -> EffectsProcessor {
             EffectType::Compressor,
         ],
         macro_routing: Default::default(),
+        bypass: [false; 5],
     };
     EffectsProcessor::new(config, sample_rate)
 }
