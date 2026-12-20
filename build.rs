@@ -344,7 +344,10 @@ fn build_vstgui() {
     let profile = env::var("PROFILE").unwrap_or_else(|_| "release".to_string());
     let cmake_profile = cmake_profile_name(&profile);
     let target_root = cargo_target_dir(&manifest_dir);
-    let build_dir = target_root.join("vstgui_build").join(&profile);
+    // Use a separate build tree from pre-PIC caches so stale static
+    // libraries without -fPIC are never reused when linking the Rust
+    // cdylib/example shared objects on Linux.
+    let build_dir = target_root.join("vstgui_build_pic").join(&profile);
     std::fs::create_dir_all(&build_dir).ok();
 
     let editor_candidates = lib_candidates(
@@ -420,6 +423,7 @@ fn build_vstgui() {
                 "-S",
                 manifest_dir.to_str().unwrap(),
                 "-DCMAKE_BUILD_TYPE=",
+                "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
                 &format!("-DPERIODIC_EDITOR_OUTPUT_DIR={}", editor_out_dir.display()),
                 "-DVSTGUI_STANDALONE=OFF",
                 "-DVSTGUI_TOOLS=OFF",
@@ -558,19 +562,19 @@ fn create_vst3_bundle() {
 fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     use std::fs;
 
-    let dll_name = format!("{}.dll", plugin_name);
-    let dll_path = out_dir.join(&dll_name);
-
-    if !dll_path.exists() {
-        // Try alternative naming
-        let alt_dll = out_dir.join("periodic_instruments.dll");
-        if alt_dll.exists() {
-            fs::copy(&alt_dll, &dll_path).ok();
-        } else {
-            eprintln!("Warning: DLL not found at {:?}", dll_path);
-            return;
-        }
-    }
+    // VST3 on Windows loads the module binary from Contents/x86_64-win with
+    // a `.vst3` extension (the file itself is a PE DLL).
+    let dll_name = format!("{}.vst3", plugin_name);
+    let cargo_dll = out_dir.join("periodic_instruments.dll");
+    let legacy_dll = out_dir.join(format!("{}.dll", plugin_name));
+    let dll_path = if cargo_dll.exists() {
+        cargo_dll
+    } else if legacy_dll.exists() {
+        legacy_dll
+    } else {
+        eprintln!("Warning: DLL not found at {:?}", cargo_dll);
+        return;
+    };
 
     let bundle_dir = out_dir.join(bundle_name);
     let contents_dir = bundle_dir.join("Contents");

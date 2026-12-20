@@ -69,7 +69,9 @@ Write-Host "Output: $OutDir"
 # Determine binary name and bundle layout
 switch ($Platform) {
     'windows' {
-        $BinaryName = "$PluginName.dll"
+        # VST3 on Windows expects a PE DLL with the `.vst3` extension inside
+        # Contents/x86_64-win.
+        $BinaryName = "$PluginName.vst3"
         $BinaryCargoName = "periodic_instruments.dll"
         $BinarySubdir = "x86_64-win"
     }
@@ -88,7 +90,7 @@ switch ($Platform) {
 
 # Source binary path. Cargo names the artifact after the [lib] name in
 # Cargo.toml (periodic_instruments), while the VST3 bundle uses the canonical
-# plugin binary name (e.g. "Periodic Instruments.dll").
+# plugin binary name (e.g. "Periodic Instruments.vst3").
 $CargoTargetDir = "$RepoRoot\target\release"
 $SrcBinary = "$CargoTargetDir\$BinaryName"
 if ($BinaryCargoName -and -not (Test-Path $SrcBinary) -and (Test-Path "$CargoTargetDir\$BinaryCargoName")) {

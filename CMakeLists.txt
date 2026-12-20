@@ -32,8 +32,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Build as static library
+# Build as static library, but with position-independent code so the
+# archives can be linked into the Rust cdylib (.so/.dylib) on Linux/macOS.
 set(BUILD_SHARED_LIBS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Platform-specific settings
 if(WIN32)

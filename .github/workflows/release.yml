@@ -31,7 +31,7 @@ jobs:
           - os: windows-latest
             platform: windows
             artifact_name: periodic-instruments-windows
-            binary_name: "Periodic Instruments.dll"
+            binary_name: "Periodic Instruments.vst3"
             bundle_subdir: x86_64-win
           - os: ubuntu-latest
             platform: linux
@@ -141,7 +141,7 @@ jobs:
           find "$BUNDLE" -type f | sort
           cat "$BUNDLE/Contents/Resources/moduleinfo.json"
           if [ "${{ matrix.platform }}" = "windows" ]; then
-            BIN="$BUNDLE/Contents/x86_64-win/Periodic Instruments.dll"
+            BIN="$BUNDLE/Contents/x86_64-win/Periodic Instruments.vst3"
           else
             BIN="$BUNDLE/Contents/x86_64-linux/libPeriodicInstruments.so"
           fi

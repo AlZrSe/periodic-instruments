@@ -71,7 +71,7 @@ echo "Output: ${OUT_DIR}"
 # Determine binary name and bundle layout
 case "${PLATFORM}" in
     windows)
-        BINARY_NAME="${PLUGIN_NAME}.dll"
+        BINARY_NAME="${PLUGIN_NAME}.vst3"
         BINARY_CARGO_NAME="periodic_instruments.dll"
         BINARY_SUBDIR="x86_64-win"
         ;;
@@ -93,7 +93,8 @@ esac
 
 # Source binary path (from cargo build). Cargo names the artifact after the
 # [lib] name in Cargo.toml (periodic_instruments), while the VST3 bundle uses
-# the canonical plugin binary name (e.g. "Periodic Instruments.dll").
+# the canonical plugin binary name (e.g. "Periodic Instruments.vst3", which
+# is the PE DLL with the VST3 loader's expected `.vst3` extension).
 CARGO_TARGET_DIR="${REPO_ROOT}/target/release"
 SRC_BINARY="${CARGO_TARGET_DIR}/${BINARY_NAME}"
 if [[ -n "${BINARY_CARGO_NAME}" && ! -f "${SRC_BINARY}" && -f "${CARGO_TARGET_DIR}/${BINARY_CARGO_NAME}" ]]; then

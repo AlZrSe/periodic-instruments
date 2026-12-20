@@ -138,7 +138,7 @@ jobs:
           fi
           # Verify binary exists
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            BIN="$BUNDLE/Contents/x86_64-win/Periodic Instruments.dll"
+            BIN="$BUNDLE/Contents/x86_64-win/Periodic Instruments.vst3"
           else
             BIN="$BUNDLE/Contents/x86_64-linux/libPeriodicInstruments.so"
           fi
