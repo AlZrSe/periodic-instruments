@@ -17,6 +17,9 @@
 #include <controls/ctextedit.h>
 #include <controls/clistcontrol.h>
 #include <controls/coptionmenu.h>
+#include <controls/icontrollistener.h>
+#include <controls/ccontrol.h>
+#include <cvstguitimer.h>
 #include <cbitmap.h>
 #include <cgradient.h>
 
@@ -25,8 +28,15 @@
 #include <memory>
 #include <functional>
 #include <array>
+#include <optional>
+#include <utility>
+#include <cstdint>
+
+#include <vstkeycode.h>
 
 namespace PeriodicInstruments {
+
+class PresetListControl;
 
 // Preset entry for display in browser
 struct PresetEntry {
@@ -144,6 +154,8 @@ public:
     int32_t controlModifierClicked(VSTGUI::CControl* pControl, VSTGUI::CButtonState button) override;
 
 private:
+    friend class PresetListControl;
+
     // UI creation
     void createUI();
     void createSearchBar();
@@ -205,7 +217,7 @@ private:
     VSTGUI::COptionMenu* blockFilterMenu = nullptr;
     VSTGUI::COptionMenu* categoryFilterMenu = nullptr;
     VSTGUI::COptionMenu* typeFilterMenu = nullptr; // Factory/User/All
-    VSTGUI::CListControl* presetList = nullptr;
+    PresetListControl* presetList = nullptr;
     VSTGUI::CViewContainer* saveDialog = nullptr;
     VSTGUI::CTextEdit* saveNameField = nullptr;
     VSTGUI::CTextEdit* saveAuthorField = nullptr;

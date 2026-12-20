@@ -4,34 +4,36 @@
 
 #include "preset_browser_view.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cframe.h>
+
 namespace PeriodicInstruments {
 
 // List control row implementation
-class PresetListRow : public VSTGUI::CRowView {
+class PresetListRow : public VSTGUI::CViewContainer {
 public:
-    PresetListRow(const PresetEntry& entry, const VSTGUI::CRect& size, 
+    PresetListRow(const PresetEntry& entry, const VSTGUI::CRect& size,
                   const VSTGUI::CColor& bgColor, const VSTGUI::CColor& textColor,
                   VSTGUI::CFontRef font, VSTGUI::CFontRef smallFont)
-        : VSTGUI::CRowView(size), entry(entry), bgColor(bgColor), textColor(textColor),
+        : VSTGUI::CViewContainer(size), entry(entry), bgColor(bgColor), textColor(textColor),
           font(font), smallFont(smallFont) {
         setBackgroundColor(bgColor);
+        setMouseEnabled(false);
         createLabels();
     }
-    
+
     void draw(VSTGUI::CDrawContext* context) override {
-        // Draw background
-        VSTGUI::CRect viewSize = getViewSize();
-        context->setFillColor(bgColor);
-        context->drawRect(viewSize, VSTGUI::kDrawFilled);
-        
+        // Draw background and child labels
+        VSTGUI::CViewContainer::draw(context);
+
         // Draw separator line
+        VSTGUI::CRect viewSize = getViewSize();
         context->setFrameColor(VSTGUI::CColor(0x2A, 0x2A, 0x30, 0xFF));
         context->drawLine(VSTGUI::CPoint(viewSize.left, viewSize.bottom - 1),
                          VSTGUI::CPoint(viewSize.right, viewSize.bottom - 1));
-        
-        VSTGUI::CRowView::draw(context);
     }
-    
+
 private:
     void createLabels() {
         VSTGUI::CRect viewSize = getViewSize();
@@ -39,19 +41,19 @@ private:
         int32_t currentX = padding;
         int32_t labelHeight = 22;
         int32_t yOffset = (viewSize.getHeight() - labelHeight) / 2;
-        
+
         // Factory/User indicator
-        VSTGUI::CColor indicatorColor = entry.isFactory ? 
+        VSTGUI::CColor indicatorColor = entry.isFactory ?
             VSTGUI::CColor(0x00, 0x7A, 0xCC, 0xFF) : VSTGUI::CColor(0xCC, 0x7A, 0x00, 0xFF);
         std::string indicator = entry.isFactory ? "●" : "◆";
-        auto indicatorLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(currentX, yOffset, currentX + 20, yOffset + labelHeight), 
+        auto indicatorLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(currentX, yOffset, currentX + 20, yOffset + labelHeight),
             VSTGUI::UTF8String(indicator));
         indicatorLabel->setFont(font);
         indicatorLabel->setFontColor(indicatorColor);
         indicatorLabel->setHoriAlign(VSTGUI::kCenterText);
         addView(indicatorLabel);
         currentX += 24;
-        
+
         // Element symbol + atomic number
         std::string symbolText = std::to_string(entry.atomicNumber) + " " + entry.elementSymbol;
         auto symbolLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(currentX, yOffset, currentX + 50, yOffset + labelHeight),
@@ -61,7 +63,7 @@ private:
         symbolLabel->setHoriAlign(VSTGUI::kLeftText);
         addView(symbolLabel);
         currentX += 60;
-        
+
         // Preset name
         auto nameLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(currentX, yOffset, currentX + 200, yOffset + labelHeight),
             VSTGUI::UTF8String(entry.name));
@@ -70,25 +72,25 @@ private:
         nameLabel->setHoriAlign(VSTGUI::kLeftText);
         addView(nameLabel);
         currentX += 210;
-        
+
         // Element name
         auto elemNameLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(currentX, yOffset, currentX + 120, yOffset + labelHeight),
             VSTGUI::UTF8String(entry.elementName));
         elemNameLabel->setFont(smallFont);
-        elemNameLabel->setFontColor(secondaryTextColor);
+        elemNameLabel->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
         elemNameLabel->setHoriAlign(VSTGUI::kLeftText);
         addView(elemNameLabel);
         currentX += 130;
-        
+
         // Category
         auto catLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(currentX, yOffset, currentX + 150, yOffset + labelHeight),
             VSTGUI::UTF8String(getCategoryName()));
         catLabel->setFont(smallFont);
-        catLabel->setFontColor(secondaryTextColor);
+        catLabel->setFontColor(VSTGUI::CColor(0xB4, 0xB4, 0xBE, 0xFF));
         catLabel->setHoriAlign(VSTGUI::kLeftText);
         addView(catLabel);
         currentX += 160;
-        
+
         // Author
         if (!entry.author.empty()) {
             auto authorLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(currentX, yOffset, currentX + 120, yOffset + labelHeight),
@@ -99,20 +101,15 @@ private:
             addView(authorLabel);
         }
     }
-    
+
     std::string getCategoryName() const {
-        static const char* names[] = {
-            "Alkali Metals", "Alkaline Earth", "Transition", "Post-Transition",
-            "Metalloids", "Nonmetals", "Halogens", "Noble Gases",
-            "Lanthanides", "Actinides"
-        };
         if (entry.atomicNumber >= 1 && entry.atomicNumber <= 94) {
             // This is simplified - in reality we'd use the category from entry
             return "Category";
         }
         return "Unknown";
     }
-    
+
     const PresetEntry& entry;
     VSTGUI::CColor bgColor;
     VSTGUI::CColor textColor;
@@ -120,61 +117,120 @@ private:
     VSTGUI::CFontRef smallFont;
 };
 
-// Custom list control that uses our row view
-class PresetListControl : public VSTGUI::CListControl {
+// Custom list control that displays the filtered presets as row views.
+// VSTGUI's CListControl is final and requires drawer/configurator helpers, so
+// this container manages its own row views and hit-tests clicks directly.
+class PresetListControl : public VSTGUI::CViewContainer {
 public:
     PresetListControl(const VSTGUI::CRect& size, PresetBrowserView* browser)
-        : VSTGUI::CListControl(size), browser(browser) {
-        setStyle(VSTGUI::kListControlNoColumnHeaders | VSTGUI::kListControlSingleSelection);
-        setRowHeight(PresetBrowserView::ROW_HEIGHT);
-        setAutosizeFlags(VSTGUI::kAutosizeAll);
+        : VSTGUI::CViewContainer(size), browser(browser) {
+        setBackgroundColor(VSTGUI::CColor(0x12, 0x12, 0x16, 0xFF));
+        setMouseEnabled(true);
+        setMouseableArea(size);
     }
-    
-    int32_t getNumberOfRows() override {
-        return browser ? static_cast<int32_t>(browser->filteredPresets.size()) : 0;
+
+    void setRowHeight(VSTGUI::CCoord height) {
+        rowHeight = height;
+        refreshRows();
     }
-    
-    VSTGUI::CView* createRow(int32_t row, int32_t column, const VSTGUI::CRect& size) override {
-        if (!browser || row < 0 || row >= static_cast<int32_t>(browser->filteredPresets.size()))
-            return nullptr;
-            
-        const auto& entry = browser->filteredPresets[row];
-        bool isSelected = (row == browser->selectedIndex);
-        VSTGUI::CColor rowBg = isSelected ? browser->selectionColor : 
-            (entry.isFactory ? browser->factoryRowColor : browser->userRowColor);
-        VSTGUI::CColor rowText = isSelected ? VSTGUI::CColor(0xFF, 0xFF, 0xFF, 0xFF) : browser->textColor;
-        
-        return new PresetListRow(entry, size, rowBg, rowText, browser->labelFont, browser->smallFont);
+
+    void setSelectedRow(int index) {
+        selectedRow = index;
     }
-    
-    void valueChanged() override {
-        if (browser) {
-            browser->selectIndex(getSelectedRow());
+
+    void makeRowVisible(int index) {
+        selectedRow = index;
+        int visible = visibleRowCount();
+        if (index < scrollOffset) {
+            scrollOffset = index;
+        } else if (index >= scrollOffset + visible) {
+            scrollOffset = index - visible + 1;
+        }
+        if (scrollOffset < 0) {
+            scrollOffset = 0;
         }
     }
-    
+
+    void refreshRows() {
+        removeAll();
+        if (!browser) return;
+        const auto& presets = browser->filteredPresets;
+        int count = static_cast<int>(presets.size());
+        int visible = visibleRowCount();
+        if (count <= 0) {
+            scrollOffset = 0;
+            invalid();
+            return;
+        }
+        if (selectedRow < 0) {
+            selectedRow = browser->selectedIndex;
+        }
+        if (selectedRow >= count) {
+            selectedRow = count - 1;
+        }
+        if (selectedRow >= 0) {
+            if (selectedRow < scrollOffset) {
+                scrollOffset = selectedRow;
+            } else if (selectedRow >= scrollOffset + visible) {
+                scrollOffset = selectedRow - visible + 1;
+            }
+        }
+        int maxOffset = std::max(0, count - visible);
+        if (scrollOffset < 0) scrollOffset = 0;
+        if (scrollOffset > maxOffset) scrollOffset = maxOffset;
+
+        VSTGUI::CCoord width = getViewSize().getWidth();
+        int end = std::min(count, scrollOffset + visible);
+        for (int i = scrollOffset; i < end; ++i) {
+            const auto& entry = presets[i];
+            bool isSelected = (i == browser->selectedIndex);
+            VSTGUI::CColor rowBg = isSelected ? browser->selectionColor :
+                (entry.isFactory ? browser->factoryRowColor : browser->userRowColor);
+            VSTGUI::CColor rowText = isSelected ? VSTGUI::CColor(0xFF, 0xFF, 0xFF, 0xFF) : browser->textColor;
+            VSTGUI::CCoord y = static_cast<VSTGUI::CCoord>(i - scrollOffset) * rowHeight;
+            VSTGUI::CRect rowRect(0, y, width, y + rowHeight);
+            auto* row = new PresetListRow(entry, rowRect, rowBg, rowText, browser->labelFont, browser->smallFont);
+            addView(row);
+        }
+        invalid();
+    }
+
     VSTGUI::CMouseEventResult onMouseDown(VSTGUI::CPoint& where, const VSTGUI::CButtonState& buttons) override {
-        auto result = VSTGUI::CListControl::onMouseDown(where, buttons);
-        
-        // Check for double-click
-        if (buttons.isDoubleClick() && browser) {
-            browser->loadSelectedPreset();
+        if (!browser) return VSTGUI::kMouseEventNotHandled;
+        int rowHeightInt = static_cast<int>(rowHeight);
+        if (rowHeightInt <= 0) return VSTGUI::kMouseEventNotHandled;
+        int localRow = static_cast<int>(where.y) / rowHeightInt;
+        int row = scrollOffset + localRow;
+        if (row >= 0 && row < static_cast<int>(browser->filteredPresets.size())) {
+            browser->selectIndex(row);
+            if (buttons.isDoubleClick()) {
+                browser->loadSelectedPreset();
+            }
+            return VSTGUI::kMouseEventHandled;
         }
-        
-        return result;
+        return VSTGUI::kMouseEventNotHandled;
     }
-    
+
 private:
+    int visibleRowCount() const {
+        if (rowHeight <= 0) return 1;
+        int visible = static_cast<int>(getViewSize().getHeight() / rowHeight);
+        return std::max(1, visible);
+    }
+
     PresetBrowserView* browser = nullptr;
+    VSTGUI::CCoord rowHeight = 36;
+    int selectedRow = -1;
+    int scrollOffset = 0;
 };
 
 PresetBrowserView::PresetBrowserView(const VSTGUI::CRect& size, IPresetBrowserDelegate* delegate)
     : VSTGUI::CViewContainer(size), delegate(delegate) {
-    
+
     setBackgroundColor(backgroundColor);
     setMouseEnabled(true);
     setMouseableArea(size);
-    
+
     createUI();
     layoutUI();
 }
@@ -190,7 +246,7 @@ void PresetBrowserView::createUI() {
     VSTGUI::CRect viewSize = getViewSize();
     int32_t margin = 16;
     int32_t currentY = margin;
-    
+
     // Title
     auto titleLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, 300, currentY + 36),
         VSTGUI::UTF8String("Preset Browser"));
@@ -198,15 +254,15 @@ void PresetBrowserView::createUI() {
     titleLabel->setFontColor(textColor);
     addView(titleLabel);
     currentY += 44;
-    
+
     // Search bar
     createSearchBar();
     currentY += SEARCH_BAR_HEIGHT + 8;
-    
+
     // Filter bar
     createFilterBar();
     currentY += FILTER_BAR_HEIGHT + 8;
-    
+
     // Result count
     resultCountLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, 300, currentY + 20),
         VSTGUI::UTF8String("94 presets"));
@@ -214,10 +270,10 @@ void PresetBrowserView::createUI() {
     resultCountLabel->setFontColor(secondaryTextColor);
     addView(resultCountLabel);
     currentY += 24;
-    
+
     // Preset list
     createPresetList();
-    
+
     // Save dialog (initially hidden)
     createSaveDialog();
     saveDialog->setVisible(false);
@@ -227,9 +283,9 @@ void PresetBrowserView::createSearchBar() {
     int32_t margin = 16;
     int32_t y = margin + 44;
     int32_t width = getViewSize().getWidth() - 2 * margin;
-    
+
     // Search field
-    searchField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, y, margin + width - 120, y + 36));
+    searchField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, y, margin + width - 120, y + 36), nullptr, -1);
     searchField->setFont(labelFont);
     searchField->setFontColor(textColor);
     searchField->setBackColor(panelColor);
@@ -238,10 +294,9 @@ void PresetBrowserView::createSearchBar() {
     searchField->setListener(this);
     searchField->setTag(1000);
     addView(searchField);
-    
+
     // Clear button
-    auto clearButton = new VSTGUI::CTextButton(VSTGUI::CRect(margin + width - 110, y, margin + width - 10, y + 36),
-        VSTGUI::UTF8String("Clear"));
+    auto clearButton = new VSTGUI::CTextButton(VSTGUI::CRect(margin + width - 110, y, margin + width - 10, y + 36), nullptr, -1, "Clear");
     clearButton->setFont(labelFont);
     clearButton->setListener(this);
     clearButton->setTag(1001);
@@ -255,84 +310,89 @@ void PresetBrowserView::createFilterBar() {
     int32_t dropdownWidth = 140;
     int32_t spacing = 8;
     int32_t currentX = margin;
-    
+
     // Group filter
-    groupFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36));
+    groupFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36), nullptr, -1);
     groupFilterMenu->setFont(labelFont);
     groupFilterMenu->setFontColor(textColor);
     groupFilterMenu->setBackColor(panelColor);
     groupFilterMenu->setFrameColor(borderColor);
     groupFilterMenu->setListener(this);
     groupFilterMenu->setTag(2000);
-    groupFilterMenu->addEntry(0, VSTGUI::UTF8String("All Groups"));
+    groupFilterMenu->addEntry(VSTGUI::UTF8String("All Groups"));
     for (int g = 1; g <= 18; ++g) {
-        groupFilterMenu->addEntry(g, VSTGUI::UTF8String(std::to_string(g).c_str()));
+        groupFilterMenu->addEntry(VSTGUI::UTF8String(std::to_string(g)));
     }
+    groupFilterMenu->setCurrent(0);
     addView(groupFilterMenu);
     currentX += dropdownWidth + spacing;
-    
+
     // Period filter
-    periodFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36));
+    periodFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36), nullptr, -1);
     periodFilterMenu->setFont(labelFont);
     periodFilterMenu->setFontColor(textColor);
     periodFilterMenu->setBackColor(panelColor);
     periodFilterMenu->setFrameColor(borderColor);
     periodFilterMenu->setListener(this);
     periodFilterMenu->setTag(2001);
-    periodFilterMenu->addEntry(0, VSTGUI::UTF8String("All Periods"));
+    periodFilterMenu->addEntry(VSTGUI::UTF8String("All Periods"));
     for (int p = 1; p <= 7; ++p) {
-        periodFilterMenu->addEntry(p, VSTGUI::UTF8String(std::to_string(p).c_str()));
+        periodFilterMenu->addEntry(VSTGUI::UTF8String(std::to_string(p)));
     }
+    periodFilterMenu->setCurrent(0);
     addView(periodFilterMenu);
     currentX += dropdownWidth + spacing;
-    
+
     // Block filter
-    blockFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36));
+    blockFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36), nullptr, -1);
     blockFilterMenu->setFont(labelFont);
     blockFilterMenu->setFontColor(textColor);
     blockFilterMenu->setBackColor(panelColor);
     blockFilterMenu->setFrameColor(borderColor);
     blockFilterMenu->setListener(this);
     blockFilterMenu->setTag(2002);
-    blockFilterMenu->addEntry(0, VSTGUI::UTF8String("All Blocks"));
-    blockFilterMenu->addEntry('s', VSTGUI::UTF8String("s-block"));
-    blockFilterMenu->addEntry('p', VSTGUI::UTF8String("p-block"));
-    blockFilterMenu->addEntry('d', VSTGUI::UTF8String("d-block"));
-    blockFilterMenu->addEntry('f', VSTGUI::UTF8String("f-block"));
+    blockFilterMenu->addEntry(VSTGUI::UTF8String("All Blocks"));
+    blockFilterMenu->addEntry(VSTGUI::UTF8String("s-block"));
+    blockFilterMenu->addEntry(VSTGUI::UTF8String("p-block"));
+    blockFilterMenu->addEntry(VSTGUI::UTF8String("d-block"));
+    blockFilterMenu->addEntry(VSTGUI::UTF8String("f-block"));
+    blockFilterMenu->setCurrent(0);
     addView(blockFilterMenu);
     currentX += dropdownWidth + spacing;
-    
+
     // Category filter
-    categoryFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth + 40, y + 36));
+    categoryFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth + 40, y + 36), nullptr, -1);
     categoryFilterMenu->setFont(labelFont);
     categoryFilterMenu->setFontColor(textColor);
     categoryFilterMenu->setBackColor(panelColor);
     categoryFilterMenu->setFrameColor(borderColor);
     categoryFilterMenu->setListener(this);
     categoryFilterMenu->setTag(2003);
-    categoryFilterMenu->addEntry(-1, VSTGUI::UTF8String("All Categories"));
+    categoryFilterMenu->addEntry(VSTGUI::UTF8String("All Categories"));
     static const char* catNames[] = {
         "Alkali Metals", "Alkaline Earth", "Transition Metals", "Post-Transition",
         "Metalloids", "Nonmetals", "Halogens", "Noble Gases",
         "Lanthanides", "Actinides"
     };
     for (int c = 0; c < 10; ++c) {
-        categoryFilterMenu->addEntry(c, VSTGUI::UTF8String(catNames[c]));
+        categoryFilterMenu->addEntry(VSTGUI::UTF8String(catNames[c]));
     }
+    categoryFilterMenu->setCurrent(0);
     addView(categoryFilterMenu);
     currentX += dropdownWidth + 40 + spacing;
-    
+
     // Type filter (Factory/User/All)
-    typeFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36));
+    typeFilterMenu = new VSTGUI::COptionMenu(VSTGUI::CRect(currentX, y, currentX + dropdownWidth, y + 36), nullptr, -1);
     typeFilterMenu->setFont(labelFont);
     typeFilterMenu->setFontColor(textColor);
     typeFilterMenu->setBackColor(panelColor);
     typeFilterMenu->setFrameColor(borderColor);
     typeFilterMenu->setListener(this);
     typeFilterMenu->setTag(2004);
-    typeFilterMenu->addEntry(0, VSTGUI::UTF8String("All Types"));
-    typeFilterMenu->addEntry(1, VSTGUI::UTF8String("Factory"));
-    typeFilterMenu->addEntry(2, VSTGUI::UTF8String("User"));
+    typeFilterMenu->addEntry(VSTGUI::UTF8String("All Types"));
+    typeFilterMenu->addEntry(VSTGUI::UTF8String("Factory"));
+    typeFilterMenu->addEntry(VSTGUI::UTF8String("User"));
+    typeFilterMenu->setCurrent(0);
     addView(typeFilterMenu);
 }
 
@@ -341,10 +401,9 @@ void PresetBrowserView::createPresetList() {
     int32_t y = margin + 44 + SEARCH_BAR_HEIGHT + 8 + FILTER_BAR_HEIGHT + 8 + 24;
     int32_t width = getViewSize().getWidth() - 2 * margin;
     int32_t height = getViewSize().getHeight() - y - margin - SAVE_DIALOG_HEIGHT - 20;
-    
+
     presetList = new PresetListControl(VSTGUI::CRect(margin, y, margin + width, y + height), this);
     presetList->setAutosizeFlags(VSTGUI::kAutosizeAll);
-    presetList->setFrameColor(borderColor);
     presetList->setBackgroundColor(backgroundColor);
     presetList->setRowHeight(ROW_HEIGHT);
     addView(presetList);
@@ -355,21 +414,20 @@ void PresetBrowserView::createSaveDialog() {
     int32_t viewHeight = getViewSize().getHeight();
     int32_t x = (viewWidth - SAVE_DIALOG_WIDTH) / 2;
     int32_t y = (viewHeight - SAVE_DIALOG_HEIGHT) / 2;
-    
+
     saveDialog = new VSTGUI::CViewContainer(VSTGUI::CRect(x, y, x + SAVE_DIALOG_WIDTH, y + SAVE_DIALOG_HEIGHT));
     saveDialog->setBackgroundColor(VSTGUI::CColor(0x1A, 0x1A, 0x20, 0xE0)); // Semi-transparent
-    saveDialog->setFrameColor(accentColor);
     saveDialog->setMouseEnabled(true);
     saveDialog->setMouseableArea(saveDialog->getViewSize());
     addView(saveDialog);
-    
+
     int32_t margin = 20;
     int32_t currentY = margin;
     int32_t fieldWidth = SAVE_DIALOG_WIDTH - 2 * margin;
     int32_t fieldHeight = 32;
     int32_t labelHeight = 20;
     int32_t spacing = 8;
-    
+
     // Title
     auto titleLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + labelHeight),
         VSTGUI::UTF8String("Save Preset"));
@@ -377,7 +435,7 @@ void PresetBrowserView::createSaveDialog() {
     titleLabel->setFontColor(textColor);
     saveDialog->addView(titleLabel);
     currentY += labelHeight + spacing;
-    
+
     // Name field (required)
     auto nameLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + labelHeight),
         VSTGUI::UTF8String("Name *"));
@@ -385,8 +443,8 @@ void PresetBrowserView::createSaveDialog() {
     nameLabel->setFontColor(textColor);
     saveDialog->addView(nameLabel);
     currentY += labelHeight + 4;
-    
-    saveNameField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + fieldHeight));
+
+    saveNameField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + fieldHeight), nullptr, -1);
     saveNameField->setFont(labelFont);
     saveNameField->setFontColor(textColor);
     saveNameField->setBackColor(panelColor);
@@ -394,7 +452,7 @@ void PresetBrowserView::createSaveDialog() {
     saveNameField->setPlaceholderString(VSTGUI::UTF8String("Enter preset name"));
     saveDialog->addView(saveNameField);
     currentY += fieldHeight + spacing;
-    
+
     // Author field (optional)
     auto authorLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + labelHeight),
         VSTGUI::UTF8String("Author (optional)"));
@@ -402,8 +460,8 @@ void PresetBrowserView::createSaveDialog() {
     authorLabel->setFontColor(secondaryTextColor);
     saveDialog->addView(authorLabel);
     currentY += labelHeight + 4;
-    
-    saveAuthorField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + fieldHeight));
+
+    saveAuthorField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + fieldHeight), nullptr, -1);
     saveAuthorField->setFont(labelFont);
     saveAuthorField->setFontColor(textColor);
     saveAuthorField->setBackColor(panelColor);
@@ -411,7 +469,7 @@ void PresetBrowserView::createSaveDialog() {
     saveAuthorField->setPlaceholderString(VSTGUI::UTF8String("Your name"));
     saveDialog->addView(saveAuthorField);
     currentY += fieldHeight + spacing;
-    
+
     // Tags field (optional)
     auto tagsLabel = new VSTGUI::CTextLabel(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + labelHeight),
         VSTGUI::UTF8String("Tags (optional, comma-separated)"));
@@ -419,8 +477,8 @@ void PresetBrowserView::createSaveDialog() {
     tagsLabel->setFontColor(secondaryTextColor);
     saveDialog->addView(tagsLabel);
     currentY += labelHeight + 4;
-    
-    saveTagsField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + fieldHeight));
+
+    saveTagsField = new VSTGUI::CTextEdit(VSTGUI::CRect(margin, currentY, margin + fieldWidth, currentY + fieldHeight), nullptr, -1);
     saveTagsField->setFont(labelFont);
     saveTagsField->setFontColor(textColor);
     saveTagsField->setBackColor(panelColor);
@@ -428,18 +486,16 @@ void PresetBrowserView::createSaveDialog() {
     saveTagsField->setPlaceholderString(VSTGUI::UTF8String("pad, ambient, lead..."));
     saveDialog->addView(saveTagsField);
     currentY += fieldHeight + spacing + 8;
-    
+
     // Buttons
     int32_t buttonWidth = (fieldWidth - 12) / 2;
-    auto cancelButton = new VSTGUI::CTextButton(VSTGUI::CRect(margin, currentY, margin + buttonWidth, currentY + 36),
-        VSTGUI::UTF8String("Cancel"));
+    auto cancelButton = new VSTGUI::CTextButton(VSTGUI::CRect(margin, currentY, margin + buttonWidth, currentY + 36), nullptr, -1, "Cancel");
     cancelButton->setFont(labelFont);
     cancelButton->setListener(this);
     cancelButton->setTag(3000);
     saveDialog->addView(cancelButton);
-    
-    auto okButton = new VSTGUI::CTextButton(VSTGUI::CRect(margin + buttonWidth + 12, currentY, margin + fieldWidth, currentY + 36),
-        VSTGUI::UTF8String("Save"));
+
+    auto okButton = new VSTGUI::CTextButton(VSTGUI::CRect(margin + buttonWidth + 12, currentY, margin + fieldWidth, currentY + 36), nullptr, -1, "Save");
     okButton->setFont(labelFont);
     okButton->setListener(this);
     okButton->setTag(3001);
@@ -488,10 +544,10 @@ std::optional<PresetEntry> PresetBrowserView::getSelectedEntry() const {
 
 void PresetBrowserView::refreshList() {
     if (presetList) {
-        presetList->invalidate();
+        presetList->refreshRows();
         // Update result count
         if (resultCountLabel) {
-            std::string countText = std::to_string(filteredPresets.size()) + " preset" + 
+            std::string countText = std::to_string(filteredPresets.size()) + " preset" +
                 (filteredPresets.size() == 1 ? "" : "s");
             if (filter.isActive()) {
                 countText += " (filtered from " + std::to_string(allPresets.size()) + ")";
@@ -505,7 +561,9 @@ void PresetBrowserView::showSaveDialog(bool show) {
     if (saveDialog) {
         saveDialog->setVisible(show);
         if (show) {
-            saveDialog->bringToFront();
+            if (getNbViews() > 0) {
+                changeViewZOrder(saveDialog, getNbViews() - 1);
+            }
             saveNameField->setText(VSTGUI::UTF8String(""));
             saveAuthorField->setText(VSTGUI::UTF8String(""));
             saveTagsField->setText(VSTGUI::UTF8String(""));
@@ -518,12 +576,11 @@ void PresetBrowserView::showSaveDialog(bool show) {
 }
 
 void PresetBrowserView::draw(VSTGUI::CDrawContext* context) {
-    VSTGUI::CViewContainer::draw(context);
-    
-    // Draw background
+    // Draw background first, then child views
     VSTGUI::CRect viewRect = getViewSize();
     context->setFillColor(backgroundColor);
     context->drawRect(viewRect, VSTGUI::kDrawFilled);
+    VSTGUI::CViewContainer::draw(context);
 }
 
 int32_t PresetBrowserView::onKeyDown(VstKeyCode& keyCode) {
@@ -542,7 +599,7 @@ int32_t PresetBrowserView::onKeyDown(VstKeyCode& keyCode) {
             return 1;
         }
     }
-    
+
     if (keyCode.virt == VKEY_RETURN || keyCode.virt == VKEY_ENTER) {
         if (saveDialog && saveDialog->isVisible()) {
             onSaveDialogOK();
@@ -553,43 +610,44 @@ int32_t PresetBrowserView::onKeyDown(VstKeyCode& keyCode) {
             return 1;
         }
     }
-    
+
     if (keyCode.virt == VKEY_DOWN) {
         if (selectedIndex < static_cast<int>(filteredPresets.size()) - 1) {
             selectIndex(selectedIndex + 1);
             return 1;
         }
     }
-    
+
     if (keyCode.virt == VKEY_UP) {
         if (selectedIndex > 0) {
             selectIndex(selectedIndex - 1);
             return 1;
         }
     }
-    
+
     if (keyCode.virt == VKEY_HOME) {
         if (!filteredPresets.empty()) {
             selectIndex(0);
             return 1;
         }
     }
-    
+
     if (keyCode.virt == VKEY_END) {
         if (!filteredPresets.empty()) {
             selectIndex(static_cast<int>(filteredPresets.size()) - 1);
             return 1;
         }
     }
-    
+
     // Ctrl/Cmd+S to save
-    if ((keyCode.virt == VKEY_S) && (keyCode.modifier & (MODIFIER_CONTROL | MODIFIER_COMMAND))) {
+    if ((keyCode.character == 's' || keyCode.character == 'S') &&
+        (keyCode.modifier & (MODIFIER_CONTROL | MODIFIER_COMMAND))) {
         if (delegate) {
             delegate->onSavePresetRequested();
         }
         return 1;
     }
-    
+
     // Delete key for user presets
     if (keyCode.virt == VKEY_DELETE && selectedIndex >= 0) {
         auto entry = getSelectedEntry();
@@ -598,7 +656,7 @@ int32_t PresetBrowserView::onKeyDown(VstKeyCode& keyCode) {
         }
         return 1;
     }
-    
+
     return 0;
 }
 
@@ -633,24 +691,29 @@ VSTGUI::CMouseEventResult PresetBrowserView::onMouseMoved(VSTGUI::CPoint& where,
 
 void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {
     if (!pControl) return;
-    
+
     int32_t tag = pControl->getTag();
-    
+
     switch (tag) {
         case 1000: // Search field
             if (searchField) {
                 pendingSearchQuery = searchField->getText().getString();
                 // Debounce search
                 if (!searchDebounceTimer) {
-                    searchDebounceTimer = new VSTGUI::CVSTGUITimer(this, 150); // 150ms debounce
-                    searchDebounceTimer->start();
-                } else {
-                    searchDebounceTimer->stop();
-                    searchDebounceTimer->start();
+                    searchDebounceTimer = new VSTGUI::CVSTGUITimer(
+                        [this](VSTGUI::CVSTGUITimer* timer) {
+                            timer->stop();
+                            applyFilter();
+                            if (delegate) {
+                                delegate->onSearchQueryChanged(pendingSearchQuery);
+                            }
+                        }, 150, false); // 150ms debounce
                 }
+                searchDebounceTimer->stop();
+                searchDebounceTimer->start();
             }
             break;
-            
+
         case 1001: // Clear search
             if (searchField) {
                 searchField->setText(VSTGUI::UTF8String(""));
@@ -662,10 +725,10 @@ void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {
                 delegate->onSearchQueryChanged("");
             }
             break;
-            
+
         case 2000: // Group filter
             if (groupFilterMenu) {
-                int32_t selected = groupFilterMenu->getSelectedItemIndex();
+                int32_t selected = groupFilterMenu->getCurrentIndex();
                 if (selected == 0) {
                     filter.group.reset();
                 } else {
@@ -677,10 +740,10 @@ void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {
                 }
             }
             break;
-            
+
         case 2001: // Period filter
             if (periodFilterMenu) {
-                int32_t selected = periodFilterMenu->getSelectedItemIndex();
+                int32_t selected = periodFilterMenu->getCurrentIndex();
                 if (selected == 0) {
                     filter.period.reset();
                 } else {
@@ -692,10 +755,10 @@ void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {
                 }
             }
             break;
-            
+
         case 2002: // Block filter
             if (blockFilterMenu) {
-                int32_t selected = blockFilterMenu->getSelectedItemIndex();
+                int32_t selected = blockFilterMenu->getCurrentIndex();
                 if (selected == 0) {
                     filter.block.reset();
                 } else {
@@ -711,10 +774,10 @@ void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {
                 }
             }
             break;
-            
+
         case 2003: // Category filter
             if (categoryFilterMenu) {
-                int32_t selected = categoryFilterMenu->getSelectedItemIndex();
+                int32_t selected = categoryFilterMenu->getCurrentIndex();
                 if (selected == 0) {
                     filter.category.reset();
                 } else {
@@ -726,10 +789,10 @@ void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {
                 }
             }
             break;
-            
+
         case 2004: // Type filter
             if (typeFilterMenu) {
-                int32_t selected = typeFilterMenu->getSelectedItemIndex();
+                int32_t selected = typeFilterMenu->getCurrentIndex();
                 if (selected == 0) {
                     filter.isFactory.reset();
                 } else if (selected == 1) {
@@ -743,11 +806,11 @@ void PresetBrowserView::valueChanged(VSTGUI::CControl* pControl) {
                 }
             }
             break;
-            
+
         case 3000: // Save dialog cancel
             onSaveDialogCancel();
             break;
-            
+
         case 3001: // Save dialog OK
             onSaveDialogOK();
             break;
@@ -762,7 +825,7 @@ void PresetBrowserView::applyFilter() {
     filter.searchQuery = pendingSearchQuery;
     rebuildFilteredList();
     refreshList();
-    
+
     if (delegate) {
         delegate->onFilterChanged(filter);
     }
@@ -770,10 +833,10 @@ void PresetBrowserView::applyFilter() {
 
 void PresetBrowserView::rebuildFilteredList() {
     filteredPresets.clear();
-    
+
     for (const auto& entry : allPresets) {
         bool match = true;
-        
+
         if (filter.group.has_value() && entry.group != filter.group.value()) {
             match = false;
         }
@@ -793,7 +856,7 @@ void PresetBrowserView::rebuildFilteredList() {
         if (!filter.searchQuery.empty()) {
             std::string query = filter.searchQuery;
             std::transform(query.begin(), query.end(), query.begin(), ::tolower);
-            
+
             std::string nameLower = entry.name;
             std::transform(nameLower.begin(), nameLower.end(), nameLower.begin(), ::tolower);
             std::string symbolLower = entry.elementSymbol;
@@ -802,12 +865,12 @@ void PresetBrowserView::rebuildFilteredList() {
             std::transform(elemNameLower.begin(), elemNameLower.end(), elemNameLower.begin(), ::tolower);
             std::string authorLower = entry.author;
             std::transform(authorLower.begin(), authorLower.end(), authorLower.begin(), ::tolower);
-            
+
             bool textMatch = nameLower.find(query) != std::string::npos ||
                            symbolLower.find(query) != std::string::npos ||
                            elemNameLower.find(query) != std::string::npos ||
                            authorLower.find(query) != std::string::npos;
-            
+
             // Check tags
             for (const auto& tag : entry.tags) {
                 std::string tagLower = tag;
@@ -817,17 +880,17 @@ void PresetBrowserView::rebuildFilteredList() {
                     break;
                 }
             }
-            
+
             if (!textMatch) {
                 match = false;
             }
         }
-        
+
         if (match) {
             filteredPresets.push_back(entry);
         }
     }
-    
+
     // Reset selection
     if (filteredPresets.empty()) {
         selectedIndex = -1;
@@ -839,18 +902,18 @@ void PresetBrowserView::rebuildFilteredList() {
 void PresetBrowserView::selectIndex(int index) {
     if (index >= 0 && index < static_cast<int>(filteredPresets.size())) {
         selectedIndex = index;
-        
+
         // Ensure visible in list
         if (presetList) {
             presetList->setSelectedRow(index);
             presetList->makeRowVisible(index);
         }
-        
+
         // Notify delegate
         if (delegate) {
             delegate->onPresetSelected(filteredPresets[index], index);
         }
-        
+
         refreshList();
     }
 }
@@ -865,11 +928,11 @@ void PresetBrowserView::onSaveDialogOK() {
     if (!validateSaveDialogInput()) {
         return;
     }
-    
+
     std::string name = saveNameField->getText().getString();
     std::string author = saveAuthorField->getText().getString();
     std::string tagsStr = saveTagsField->getText().getString();
-    
+
     // Parse tags
     std::vector<std::string> tags;
     if (!tagsStr.empty()) {
@@ -887,13 +950,13 @@ void PresetBrowserView::onSaveDialogOK() {
             start = end + 1;
         }
     }
-    
+
     if (delegate) {
         // We need the current preset state - this would come from the editor
         // For now, delegate handles getting current state
         delegate->onSavePresetRequested();
     }
-    
+
     showSaveDialog(false);
 }
 
@@ -912,10 +975,10 @@ bool PresetBrowserView::validateSaveDialogInput() {
 
 void PresetBrowserView::updateFilterDropdowns() {
     if (groupFilterMenu) {
-        groupFilterMenu->setSelectedItemIndex(filter.group.value_or(0));
+        groupFilterMenu->setCurrent(filter.group.value_or(0));
     }
     if (periodFilterMenu) {
-        periodFilterMenu->setSelectedItemIndex(filter.period.value_or(0));
+        periodFilterMenu->setCurrent(filter.period.value_or(0));
     }
     if (blockFilterMenu) {
         int index = 0;
@@ -928,17 +991,17 @@ void PresetBrowserView::updateFilterDropdowns() {
                 }
             }
         }
-        blockFilterMenu->setSelectedItemIndex(index);
+        blockFilterMenu->setCurrent(index);
     }
     if (categoryFilterMenu) {
-        categoryFilterMenu->setSelectedItemIndex(filter.category.value_or(-1) + 1);
+        categoryFilterMenu->setCurrent(filter.category.value_or(-1) + 1);
     }
     if (typeFilterMenu) {
         int index = 0;
         if (filter.isFactory.has_value()) {
             index = filter.isFactory.value() ? 1 : 2;
         }
-        typeFilterMenu->setSelectedItemIndex(index);
+        typeFilterMenu->setCurrent(index);
     }
 }
 
