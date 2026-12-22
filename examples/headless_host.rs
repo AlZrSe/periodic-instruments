@@ -663,6 +663,5 @@ async fn main() -> anyhow::Result<()> {
     if failed > 0 {
         std::process::exit(1);
     }
-
     Ok(())
 }

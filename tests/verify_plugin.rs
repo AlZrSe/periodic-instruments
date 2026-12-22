@@ -1,6 +1,6 @@
 //! Minimal plugin verification test
 use std::path::PathBuf;
-use vst3_host::{Vst3Host, AudioBuffers};
+use vst3_host::{AudioBuffers, Vst3Host};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
