@@ -16,7 +16,7 @@ async fn main() -> anyhow::Result<()> {
     println!("UID: {}", info.uid);
 
     // Check parameters
-    let params = plugin.get_parameters()?;
+    let params = plugin.get_parameters().await?;
     println!("Parameter count: {}", params.len());
     for (i, p) in params.iter().enumerate() {
         println!(
@@ -50,7 +50,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Test parameter set/get
     plugin.set_parameter(1, 0.75).await?;
-    let params_after = plugin.get_parameters()?;
+    let params_after = plugin.get_parameters().await?;
     println!("After setting Mass=0.75: Mass={:.4}", params_after[1].value);
 
     // Test state save/restore
@@ -59,7 +59,7 @@ async fn main() -> anyhow::Result<()> {
 
     plugin.set_parameter(1, 0.25).await?;
     plugin.set_state(&state).await?;
-    let params_restored = plugin.get_parameters()?;
+    let params_restored = plugin.get_parameters().await?;
     println!("After restore: Mass={:.4}", params_restored[1].value);
 
     // Test editor

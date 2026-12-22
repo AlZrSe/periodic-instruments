@@ -576,8 +576,8 @@ impl PluginTestRunner {
         let start = Instant::now();
         let element_norm = 78.0 / 93.0;
         let result = async {
-            self.plugin.set_parameter(0, element_norm)?;
-            let read_back = self.plugin.get_parameter(0)?;
+            self.plugin.set_parameter(0, element_norm).await?;
+            let read_back = self.plugin.get_parameter(0).await?;
             Ok::<_, anyhow::Error>(read_back)
         };
 
@@ -609,7 +609,7 @@ impl PluginTestRunner {
         for (param_idx, input, expected, test_name) in clamp_tests {
             let start = Instant::now();
             let result = async {
-                self.plugin.set_parameter(param_idx, input)?;
+                self.plugin.set_parameter(param_idx, input).await?;
                 let read_back = self.plugin.get_parameter(param_idx).await?;
                 Ok::<_, anyhow::Error>(read_back)
             };
@@ -644,8 +644,8 @@ impl PluginTestRunner {
         for test_val in step_tests {
             let norm = (test_val - 1.0) / 93.0;
             let result = async {
-                self.plugin.set_parameter(0, norm)?;
-                let read_back = self.plugin.get_parameter(0)?;
+                self.plugin.set_parameter(0, norm).await?;
+                let read_back = self.plugin.get_parameter(0).await?;
                 Ok::<_, anyhow::Error>(read_back)
             };
 
@@ -696,7 +696,7 @@ impl PluginTestRunner {
                 } else {
                     1.0 - (block - 50) as f32 / 49.0
                 };
-                self.plugin.set_parameter(1, value)?;
+                self.plugin.set_parameter(1, value).await?;
 
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
@@ -733,11 +733,16 @@ impl PluginTestRunner {
 
             for block in 0..200 {
                 let phase = block as f32 / 200.0 * 2.0 * std::f32::consts::PI;
-                self.plugin.set_parameter(1, (phase.sin() + 1.0) / 2.0)?; // Mass: sine
-                self.plugin.set_parameter(2, (phase * 2.0).sin().abs())?; // Reactivity: saw-like
                 self.plugin
-                    .set_parameter(3, (phase * 4.0).sin().signum().max(0.0))?; // State: square
-                self.plugin.set_parameter(4, (phase * 0.5).cos())?; // Radiance: triangle-like
+                    .set_parameter(1, (phase.sin() + 1.0) / 2.0)
+                    .await?; // Mass: sine
+                self.plugin
+                    .set_parameter(2, (phase * 2.0).sin().abs())
+                    .await?; // Reactivity: saw-like
+                self.plugin
+                    .set_parameter(3, (phase * 4.0).sin().signum().max(0.0))
+                    .await?; // State: square
+                self.plugin.set_parameter(4, (phase * 0.5).cos()).await?; // Radiance: triangle-like
 
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
@@ -774,9 +779,9 @@ impl PluginTestRunner {
         // TS-H10.1: Get State After Parameter Changes
         let start = Instant::now();
         let result = async {
-            self.plugin.set_parameter(1, 0.8)?; // Mass
-            self.plugin.set_parameter(2, 0.3)?; // Reactivity
-            self.plugin.set_parameter(0, 5.0 / 93.0)?; // Element 6
+            self.plugin.set_parameter(1, 0.8).await?; // Mass
+            self.plugin.set_parameter(2, 0.3).await?; // Reactivity
+            self.plugin.set_parameter(0, 5.0 / 93.0).await?; // Element 6
 
             let state = self.plugin.get_state().await?;
             Ok::<_, anyhow::Error>(state)
@@ -816,15 +821,15 @@ impl PluginTestRunner {
 
         let result = async {
             // Reset to defaults
-            self.plugin.set_parameter(1, 0.5)?;
-            self.plugin.set_parameter(2, 0.5)?;
-            self.plugin.set_parameter(0, 0.0)?;
+            self.plugin.set_parameter(1, 0.5).await?;
+            self.plugin.set_parameter(2, 0.5).await?;
+            self.plugin.set_parameter(0, 0.0).await?;
 
             self.plugin.set_state(&state).await?;
 
-            let mass = self.plugin.get_parameter(1)?;
-            let reactivity = self.plugin.get_parameter(2)?;
-            let element = self.plugin.get_parameter(0)?;
+            let mass = self.plugin.get_parameter(1).await?;
+            let reactivity = self.plugin.get_parameter(2).await?;
+            let element = self.plugin.get_parameter(0).await?;
             let element_val = (element * 93.0).round() as u8 + 1;
 
             Ok::<_, anyhow::Error>((mass, reactivity, element_val))
@@ -863,20 +868,21 @@ impl PluginTestRunner {
             let test_element = (cycle * 10) as u8;
 
             let cycle_result = async {
-                self.plugin.set_parameter(1, test_mass)?;
-                self.plugin.set_parameter(2, test_reactivity)?;
+                self.plugin.set_parameter(1, test_mass).await?;
+                self.plugin.set_parameter(2, test_reactivity).await?;
                 self.plugin
-                    .set_parameter(0, (test_element - 1) as f32 / 93.0)?;
+                    .set_parameter(0, (test_element - 1) as f32 / 93.0)
+                    .await?;
 
                 let state = self.plugin.get_state().await?;
-                self.plugin.set_parameter(1, 0.5)?;
-                self.plugin.set_parameter(2, 0.5)?;
-                self.plugin.set_parameter(0, 0.0)?;
+                self.plugin.set_parameter(1, 0.5).await?;
+                self.plugin.set_parameter(2, 0.5).await?;
+                self.plugin.set_parameter(0, 0.0).await?;
                 self.plugin.set_state(&state).await?;
 
-                let mass = self.plugin.get_parameter(1)?;
-                let reactivity = self.plugin.get_parameter(2)?;
-                let element = self.plugin.get_parameter(0)?;
+                let mass = self.plugin.get_parameter(1).await?;
+                let reactivity = self.plugin.get_parameter(2).await?;
+                let element = self.plugin.get_parameter(0).await?;
                 let element_val = (element * 93.0).round() as u8 + 1;
 
                 Ok::<_, anyhow::Error>((mass, reactivity, element_val))
@@ -911,16 +917,16 @@ impl PluginTestRunner {
         // TS-H10.4: Default State Round-Trip
         let start = Instant::now();
         let result = async {
-            self.plugin.set_parameter(1, 0.5)?;
-            self.plugin.set_parameter(2, 0.5)?;
-            self.plugin.set_parameter(0, 0.0)?;
+            self.plugin.set_parameter(1, 0.5).await?;
+            self.plugin.set_parameter(2, 0.5).await?;
+            self.plugin.set_parameter(0, 0.0).await?;
 
             let state = self.plugin.get_state().await?;
             self.plugin.set_state(&state).await?;
 
-            let mass = self.plugin.get_parameter(1)?;
-            let reactivity = self.plugin.get_parameter(2)?;
-            let element = self.plugin.get_parameter(0)?;
+            let mass = self.plugin.get_parameter(1).await?;
+            let reactivity = self.plugin.get_parameter(2).await?;
+            let element = self.plugin.get_parameter(0).await?;
 
             Ok::<_, anyhow::Error>((mass, reactivity, element))
         };
@@ -1045,7 +1051,8 @@ impl PluginTestRunner {
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
                 self.plugin
-                    .process(&mut inputs, &mut outputs, &midi_events)?;
+                    .process(&mut inputs, &mut outputs, &midi_events)
+                    .await?;
                 Ok::<_, anyhow::Error>(())
             };
 
@@ -1063,7 +1070,7 @@ impl PluginTestRunner {
             });
         }
 
-        let _ = self.plugin.set_active(false);
+        let _ = self.plugin.set_active(false).await;
 
         Ok(results)
     }
