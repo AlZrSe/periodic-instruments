@@ -706,9 +706,7 @@ impl PluginTestRunner {
         // TS-H09.1: Ramp Mass 0→1→0 over 100 blocks
         let start = Instant::now();
         let result = async {
-            self.plugin
-                .setup_processing(sample_rate, block_size)
-                ?;
+            self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
 
             for block in 0..100 {
@@ -748,22 +746,14 @@ impl PluginTestRunner {
         // TS-H09.2: Simultaneous Multi-Parameter Automation
         let start = Instant::now();
         let result = async {
-            self.plugin
-                .setup_processing(sample_rate, block_size)
-                ?;
+            self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
 
             for block in 0..200 {
                 let phase = block as f32 / 200.0 * 2.0 * std::f32::consts::PI;
-                self.plugin
-                    .set_parameter(1, (phase.sin() + 1.0) / 2.0)
-                    ?; // Mass: sine
-                self.plugin
-                    .set_parameter(2, (phase * 2.0).sin().abs())
-                    ?; // Reactivity: saw-like
-                self.plugin
-                    .set_parameter(3, (phase * 4.0).sin().signum().max(0.0))
-                    ?; // State: square
+                self.plugin.set_parameter(1, (phase.sin() + 1.0) / 2.0)?; // Mass: sine
+                self.plugin.set_parameter(2, (phase * 2.0).sin().abs())?; // Reactivity: saw-like
+                self.plugin.set_parameter(3, (phase * 4.0).sin().signum().max(0.0))?; // State: square
                 self.plugin.set_parameter(4, (phase * 0.5).cos())?; // Radiance: triangle-like
 
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
@@ -895,9 +885,7 @@ impl PluginTestRunner {
             let cycle_result = async {
                 self.plugin.set_parameter(1, test_mass)?;
                 self.plugin.set_parameter(2, test_reactivity)?;
-                self.plugin
-                    .set_parameter(0, (test_element - 1) as f32 / 93.0)
-                    ?;
+                self.plugin.set_parameter(0, (test_element - 1) as f32 / 93.0)?;
 
                 let state = self.plugin.get_state()?;
                 self.plugin.set_parameter(1, 0.5)?;
@@ -1007,9 +995,7 @@ impl PluginTestRunner {
         let block_size = 64;
 
         let setup_result = async {
-            self.plugin
-                .setup_processing(sample_rate, block_size)
-                ?;
+            self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
         }
@@ -1078,9 +1064,7 @@ impl PluginTestRunner {
             let result = async {
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                self.plugin
-                    .process(&mut inputs, &mut outputs, &midi_events)
-                    ?;
+                self.plugin.process(&mut inputs, &mut outputs, &midi_events)?;
                 Ok::<_, anyhow::Error>(())
             }
             .await;
@@ -1528,9 +1512,7 @@ impl PluginTestRunner {
         num_blocks: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin
-                .setup_processing(sample_rate, block_size)
-                ?;
+            self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
         }
@@ -1588,9 +1570,7 @@ impl PluginTestRunner {
         num_blocks: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin
-                .setup_processing(sample_rate, block_size)
-                ?;
+            self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
         }
@@ -1652,9 +1632,7 @@ impl PluginTestRunner {
         num_blocks: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin
-                .setup_processing(sample_rate, block_size)
-                ?;
+            self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
         }
@@ -1758,9 +1736,7 @@ impl PluginTestRunner {
         block_size: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin
-                .setup_processing(sample_rate, block_size)
-                ?;
+            self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
         }
@@ -1775,7 +1751,6 @@ impl PluginTestRunner {
         let passed = self
             .plugin
             .process(&mut inputs, &mut outputs, &[])
-            .await
             .is_ok();
 
         let _ = self.plugin.set_active(false);
