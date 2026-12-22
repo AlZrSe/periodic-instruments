@@ -125,14 +125,7 @@ impl PluginTestRunner {
         }
 
         // Test 1: Plugin Discovery and Instantiation
-        results.extend(
-            run_suite_with_timeout(
-                "Discovery & Instantiation",
-                || self.test_discovery_and_instantiation(),
-                suite_timeout,
-            )
-            ?,
-        );
+        results.extend(run_suite_with_timeout("Discovery & Instantiation", || self.test_discovery_and_instantiation(), suite_timeout)?);
 
         // Test 2: Audio Processing - Block Sizes
         results.extend(
@@ -753,7 +746,8 @@ impl PluginTestRunner {
                 let phase = block as f32 / 200.0 * 2.0 * std::f32::consts::PI;
                 self.plugin.set_parameter(1, (phase.sin() + 1.0) / 2.0)?; // Mass: sine
                 self.plugin.set_parameter(2, (phase * 2.0).sin().abs())?; // Reactivity: saw-like
-                self.plugin.set_parameter(3, (phase * 4.0).sin().signum().max(0.0))?; // State: square
+                self.plugin
+                    .set_parameter(3, (phase * 4.0).sin().signum().max(0.0))?; // State: square
                 self.plugin.set_parameter(4, (phase * 0.5).cos())?; // Radiance: triangle-like
 
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
@@ -1491,9 +1485,7 @@ impl PluginTestRunner {
 
     /// Helper: Test process at specific sample rate and block size
     async fn test_process_at_config(&mut self, sample_rate: f32, block_size: usize) -> Result<()> {
-        self.plugin
-            .setup_processing(sample_rate, block_size)
-            ?;
+        self.plugin.setup_processing(sample_rate, block_size)?;
         self.plugin.set_active(true)?;
 
         let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
