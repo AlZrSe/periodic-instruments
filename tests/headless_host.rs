@@ -125,97 +125,81 @@ impl PluginTestRunner {
         }
 
         // Test 1: Plugin Discovery and Instantiation
-        results.extend(
-            run_suite_with_timeout(
-                "Discovery & Instantiation",
-                || self.test_discovery_and_instantiation(),
-                suite_timeout,
-            )?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Discovery & Instantiation",
+            || self.test_discovery_and_instantiation(),
+            suite_timeout,
+        )?);
 
         // Test 2: Audio Processing - Block Sizes
-        results.extend(
-            run_suite_with_timeout("Block Sizes", || self.test_block_sizes(), suite_timeout)
-                ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Block Sizes",
+            || self.test_block_sizes(),
+            suite_timeout,
+        )?);
 
         // Test 3: Audio Processing - Sample Rates
-        results.extend(
-            run_suite_with_timeout("Sample Rates", || self.test_sample_rates(), suite_timeout)
-                ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Sample Rates",
+            || self.test_sample_rates(),
+            suite_timeout,
+        )?);
 
         // Test 4: Output Validation
-        results.extend(
-            run_suite_with_timeout(
-                "Output Validation",
-                || self.test_output_validation(),
-                suite_timeout,
-            )
-            ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Output Validation",
+            || self.test_output_validation(),
+            suite_timeout,
+        )?);
 
         // Test 5: Parameter Enumeration and Info
-        results.extend(
-            run_suite_with_timeout(
-                "Parameter Enumeration",
-                || self.test_parameter_enumeration(),
-                suite_timeout,
-            )
-            ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Parameter Enumeration",
+            || self.test_parameter_enumeration(),
+            suite_timeout,
+        )?);
 
         // Test 6: Parameter Get/Set
-        results.extend(
-            run_suite_with_timeout(
-                "Parameter Get/Set",
-                || self.test_parameter_get_set(),
-                suite_timeout,
-            )
-            ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Parameter Get/Set",
+            || self.test_parameter_get_set(),
+            suite_timeout,
+        )?);
 
         // Test 7: Parameter Automation Simulation
-        results.extend(
-            run_suite_with_timeout(
-                "Parameter Automation",
-                || self.test_parameter_automation(),
-                suite_timeout,
-            )
-            ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Parameter Automation",
+            || self.test_parameter_automation(),
+            suite_timeout,
+        )?);
 
         // Test 8: State Save/Restore
-        results.extend(
-            run_suite_with_timeout(
-                "State Save/Restore",
-                || self.test_state_save_restore(),
-                suite_timeout,
-            )
-            ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "State Save/Restore",
+            || self.test_state_save_restore(),
+            suite_timeout,
+        )?);
 
         // Test 9: MIDI Event Handling
-        results.extend(
-            run_suite_with_timeout("MIDI Events", || self.test_midi_events(), suite_timeout)
-                ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "MIDI Events",
+            || self.test_midi_events(),
+            suite_timeout,
+        )?);
 
         // Test 10: Editor/View Creation
-        results.extend(
-            run_suite_with_timeout("Editor/View", || self.test_editor_view(), suite_timeout)
-                ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Editor/View",
+            || self.test_editor_view(),
+            suite_timeout,
+        )?);
 
         // Test 11: Process Isolation and Crash Safety
-        results.extend(
-            run_suite_with_timeout(
-                "Process Isolation",
-                || self.test_process_isolation(),
-                suite_timeout,
-            )
-            ?,
-        );
+        results.extend(run_suite_with_timeout(
+            "Process Isolation",
+            || self.test_process_isolation(),
+            suite_timeout,
+        )?);
 
         Ok(results)
     }
