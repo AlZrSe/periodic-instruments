@@ -463,7 +463,7 @@ impl PluginTestRunner {
         // Expected parameter info (vst3_host::Parameter fields)
         // Note: vst3_host Parameter uses step_count as i32 (0 = continuous, >0 = discrete with step_count steps)
         let expected_params = [
-            ("Element Selector", "El", 0.0, 1.0, 0.0, Some(93), true),  // step_count=93 means 94 values (0..93)
+            ("Element Selector", "El", 0.0, 1.0, 0.0, Some(93), true), // step_count=93 means 94 values (0..93)
             ("Mass", "Mass", 0.0, 1.0, 0.5, None, false),
             ("Reactivity", "Reac", 0.0, 1.0, 0.5, None, false),
             ("State", "State", 0.0, 1.0, 0.5, None, false),

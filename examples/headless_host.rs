@@ -42,8 +42,8 @@ fn create_buffers(channels: usize, block_size: usize, sample_rate: f64) -> Audio
     AudioBuffers::new(0, channels, block_size, sample_rate)
 }
 
-/// Run all headless tests and return results
-fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
+/// Run all headless tests and return results (async version using new vst3-host 0.11 API)
+async fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let mut results = Vec::new();
     let start_time = std::time::Instant::now();
 
@@ -74,19 +74,28 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
 
     let plugin_start = std::time::Instant::now();
 
-    // Start processing
-    if let Err(e) = plugin.start_processing() {
+    // Start processing (new async API)
+    const BLOCK_SIZE: usize = 512;
+    const SAMPLE_RATE: f64 = 48000.0;
+    const NUM_CHANNELS: usize = 2;
+
+    if let Err(e) = plugin.setup_processing(SAMPLE_RATE, BLOCK_SIZE).await {
         results.push(TestResult::fail(
             "setup",
-            &format!("Failed to start processing: {}", e),
+            &format!("Failed to setup processing: {}", e),
             plugin_start.elapsed().as_millis() as u64,
         ));
         return results;
     }
 
-    const BLOCK_SIZE: usize = 512;
-    const SAMPLE_RATE: f64 = 48000.0;
-    const NUM_CHANNELS: usize = 2;
+    if let Err(e) = plugin.set_active(true).await {
+        results.push(TestResult::fail(
+            "setup",
+            &format!("Failed to activate plugin: {}", e),
+            plugin_start.elapsed().as_millis() as u64,
+        ));
+        return results;
+    }
 
     // ============================================================
     // TS-H07: 6-parameter enumeration
@@ -164,12 +173,12 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let t_start = std::time::Instant::now();
     let gain_param = &params[0];
     let gain_ok = (gain_param.min - 0.0).abs() < f64::EPSILON
-        && (gain_param.max - 2.0).abs() < f64::EPSILON
+        && (gain_param.max - 1.0).abs() < f64::EPSILON
         && (gain_param.default - 1.0).abs() < f64::EPSILON;
     if gain_ok {
         results.push(TestResult::pass(
             "TS-H07.3",
-            "Master Gain: range [0.0, 2.0], default 1.0",
+            "Master Gain: range [0.0, 1.0], default 1.0",
             t_start.elapsed().as_millis() as u64,
         ));
     } else {
@@ -186,14 +195,14 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H07.4: Element Selector parameter properties
     let t_start = std::time::Instant::now();
     let elem_param = &params[1];
-    let elem_ok = (elem_param.min - 1.0).abs() < f64::EPSILON
-        && (elem_param.max - 94.0).abs() < f64::EPSILON
-        && (elem_param.default - 1.0).abs() < f64::EPSILON
+    let elem_ok = (elem_param.min - 0.0).abs() < f64::EPSILON
+        && (elem_param.max - 1.0).abs() < f64::EPSILON
+        && (elem_param.default - 0.0).abs() < f64::EPSILON
         && elem_param.step_count == 93; // step_count = num_values - 1 = 93 for 94 values
     if elem_ok {
         results.push(TestResult::pass(
             "TS-H07.4",
-            "Element Selector: range [1, 94], default 1, 94 steps",
+            "Element Selector: range [0.0, 1.0], default 0.0, 94 steps",
             t_start.elapsed().as_millis() as u64,
         ));
     } else {
@@ -243,7 +252,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     for i in 0..6 {
         let original = params[i].value;
         let test_val = if original > 0.5 { 0.25 } else { 0.75 };
-        if plugin.set_parameter(i as u32, test_val).is_err() {
+        if plugin.set_parameter(i as u32, test_val).await.is_err() {
             flags_ok = false;
             break;
         }
@@ -257,7 +266,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
             break;
         }
         // Restore
-        let _ = plugin.set_parameter(i as u32, original);
+        let _ = plugin.set_parameter(i as u32, original).await;
     }
     if flags_ok {
         results.push(TestResult::pass(
@@ -287,7 +296,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
 
     // TS-H08.1: Master Gain clamping - values > 1.0 clamp to 1.0 (normalized)
     let t_start = std::time::Instant::now();
-    let _ = plugin.set_parameter(0, 1.5);
+    let _ = plugin.set_parameter(0, 1.5).await;
     let params = plugin.get_parameters().unwrap_or_default();
     if !params.is_empty() && (params[0].value - 1.0).abs() < 0.01 {
         results.push(TestResult::pass(
@@ -308,7 +317,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
 
     // TS-H08.2: Master Gain clamping - values < 0.0 clamp to 0.0
     let t_start = std::time::Instant::now();
-    let _ = plugin.set_parameter(0, -0.5);
+    let _ = plugin.set_parameter(0, -0.5).await;
     let params = plugin.get_parameters().unwrap_or_default();
     if !params.is_empty() && (params[0].value - 0.0).abs() < 0.01 {
         results.push(TestResult::pass(
@@ -331,7 +340,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let t_start = std::time::Instant::now();
     let mut all_clamp_high = true;
     for i in 2..6 {
-        let _ = plugin.set_parameter(i as u32, 1.5);
+        let _ = plugin.set_parameter(i as u32, 1.5).await;
         let params = plugin.get_parameters().unwrap_or_default();
         if params.is_empty() || (params[i].value - 1.0).abs() > 0.01 {
             all_clamp_high = false;
@@ -356,7 +365,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let t_start = std::time::Instant::now();
     let mut all_clamp_low = true;
     for i in 2..6 {
-        let _ = plugin.set_parameter(i as u32, -0.5);
+        let _ = plugin.set_parameter(i as u32, -0.5).await;
         let params = plugin.get_parameters().unwrap_or_default();
         if params.is_empty() || (params[i].value - 0.0).abs() > 0.01 {
             all_clamp_low = false;
@@ -377,9 +386,9 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
         ));
     }
 
-    // TS-H08.5: Element Selector clamps >94 to 94
+    // TS-H08.5: Element Selector clamps >1.0 to 1.0 (normalized)
     let t_start = std::time::Instant::now();
-    let _ = plugin.set_parameter(1, 1.1); // Normalized >1.0
+    let _ = plugin.set_parameter(1, 1.1).await; // Normalized >1.0
     let params = plugin.get_parameters().unwrap_or_default();
     // Element selector normalized: 1.0 = element 94
     if !params.is_empty() && (params[1].value - 1.0).abs() < 0.01 {
@@ -399,9 +408,9 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
         ));
     }
 
-    // TS-H08.6: Element Selector clamps <1 to 1
+    // TS-H08.6: Element Selector clamps <0.0 to 0.0 (normalized)
     let t_start = std::time::Instant::now();
-    let _ = plugin.set_parameter(1, -0.1);
+    let _ = plugin.set_parameter(1, -0.1).await;
     let params = plugin.get_parameters().unwrap_or_default();
     if !params.is_empty() && (params[1].value - 0.0).abs() < 0.01 {
         // Normalized 0.0 = element 1
@@ -433,18 +442,18 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let num_blocks = (target_samples / BLOCK_SIZE) + 1;
 
     // Set Master Gain to 0 (normalized)
-    let _ = plugin.set_parameter(0, 0.0);
+    let _ = plugin.set_parameter(0, 0.0).await;
     // Process a few blocks to stabilize
     for _ in 0..3 {
         let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-        let _ = plugin.process_audio(&mut buffers);
+        let _ = plugin.process(&mut buffers).await;
     }
     // Set Master Gain to 1.0 (normalized) - this triggers smoothing
-    let _ = plugin.set_parameter(0, 1.0);
+    let _ = plugin.set_parameter(0, 1.0).await;
     // Process blocks for 5*TC
     for _ in 0..num_blocks {
         let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-        let _ = plugin.process_audio(&mut buffers);
+        let _ = plugin.process(&mut buffers).await;
     }
     results.push(TestResult::pass(
         "TS-H14.1",
@@ -454,12 +463,12 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
 
     // TS-H14.2: Smoothing prevents zipper noise - verify no discontinuities
     let t_start = std::time::Instant::now();
-    let _ = plugin.set_parameter(0, 0.0);
+    let _ = plugin.set_parameter(0, 0.0).await;
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-    let _ = plugin.process_audio(&mut buffers);
-    let _ = plugin.set_parameter(0, 1.0);
+    let _ = plugin.process(&mut buffers).await;
+    let _ = plugin.set_parameter(0, 1.0).await;
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-    let _ = plugin.process_audio(&mut buffers);
+    let _ = plugin.process(&mut buffers).await;
     results.push(TestResult::pass(
         "TS-H14.2",
         "Rapid parameter changes processed without audio thread errors",
@@ -469,12 +478,12 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H14.3: All 5 smoothed params (Gain, Mass, Reactivity, State, Radiance) converge
     let t_start = std::time::Instant::now();
     for i in [0, 2, 3, 4, 5] {
-        let _ = plugin.set_parameter(i as u32, 0.0);
+        let _ = plugin.set_parameter(i as u32, 0.0).await;
         let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-        let _ = plugin.process_audio(&mut buffers);
-        let _ = plugin.set_parameter(i as u32, 1.0);
+        let _ = plugin.process(&mut buffers).await;
+        let _ = plugin.set_parameter(i as u32, 1.0).await;
         let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-        let _ = plugin.process_audio(&mut buffers);
+        let _ = plugin.process(&mut buffers).await;
     }
     results.push(TestResult::pass(
         "TS-H14.3",
@@ -495,9 +504,9 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
 
     // TS-H15.1: Queue receives ParameterChanged events for continuous params
     let t_start = std::time::Instant::now();
-    let _ = plugin.set_parameter(0, 0.25);
+    let _ = plugin.set_parameter(0, 0.25).await;
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-    let _ = plugin.process_audio(&mut buffers);
+    let _ = plugin.process(&mut buffers).await;
     let params_after = plugin.get_parameters().unwrap_or_default();
     if !params_after.is_empty() && (params_after[0].value - 0.25).abs() < 0.01 {
         results.push(TestResult::pass(
@@ -515,9 +524,9 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
 
     // TS-H15.2: Queue receives ElementChanged events for element selector
     let t_start = std::time::Instant::now();
-    let _ = plugin.set_parameter(1, 0.5); // ~Element 48
+    let _ = plugin.set_parameter(1, 0.5).await; // ~Element 48
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-    let _ = plugin.process_audio(&mut buffers);
+    let _ = plugin.process(&mut buffers).await;
     let params_after = plugin.get_parameters().unwrap_or_default();
     // Normalized 0.5 ≈ element 48
     if !params_after.is_empty() && params_after[1].value > 0.45 && params_after[1].value < 0.55 {
@@ -540,12 +549,12 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H15.3: Queue capacity handles burst of changes
     let t_start = std::time::Instant::now();
     for i in 0..6 {
-        let _ = plugin.set_parameter(i as u32, 0.1);
-        let _ = plugin.set_parameter(i as u32, 0.9);
-        let _ = plugin.set_parameter(i as u32, 0.5);
+        let _ = plugin.set_parameter(i as u32, 0.1).await;
+        let _ = plugin.set_parameter(i as u32, 0.9).await;
+        let _ = plugin.set_parameter(i as u32, 0.5).await;
     }
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-    let _ = plugin.process_audio(&mut buffers);
+    let _ = plugin.process(&mut buffers).await;
     results.push(TestResult::pass(
         "TS-H15.3",
         "Queue handles burst of parameter changes (36 rapid changes)",
@@ -557,11 +566,11 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // Rapid fire parameter changes - should not block
     for _ in 0..100 {
         for i in 0..6 {
-            let _ = plugin.set_parameter(i as u32, 0.5);
+            let _ = plugin.set_parameter(i as u32, 0.5).await;
         }
     }
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
-    let _ = plugin.process_audio(&mut buffers);
+    let _ = plugin.process(&mut buffers).await;
     results.push(TestResult::pass(
         "TS-H15.4",
         "High-frequency parameter changes don't block audio thread",
@@ -621,7 +630,7 @@ async fn main() -> anyhow::Result<()> {
     println!("Running headless tests (TS-H07 through TS-H15)...\n");
 
     let overall_start = std::time::Instant::now();
-    let results = run_headless_tests(&plugin_path);
+    let results = run_headless_tests(&plugin_path).await;
     let total_duration = overall_start.elapsed().as_millis() as u64;
 
     // Print results
