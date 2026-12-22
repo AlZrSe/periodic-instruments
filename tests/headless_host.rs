@@ -489,7 +489,7 @@ impl PluginTestRunner {
 
         // TS-H07.7: Invalid Parameter Index
         let start = Instant::now();
-        let invalid_result = self.plugin.get_parameter(5);
+        let invalid_result = self.plugin.get_parameter(5).await;
         results.push(TestCaseResult {
             name: "TS-H07.7: Invalid Parameter Index".to_string(),
             passed: invalid_result.is_err(),
@@ -550,8 +550,8 @@ impl PluginTestRunner {
         for (param_idx, value, test_name) in macro_tests {
             let start = Instant::now();
             let result = async {
-                self.plugin.set_parameter(param_idx, value)?;
-                let read_back = self.plugin.get_parameter(param_idx)?;
+                self.plugin.set_parameter(param_idx, value).await?;
+                let read_back = self.plugin.get_parameter(param_idx).await?;
                 Ok::<_, anyhow::Error>(read_back)
             };
 
@@ -610,7 +610,7 @@ impl PluginTestRunner {
             let start = Instant::now();
             let result = async {
                 self.plugin.set_parameter(param_idx, input)?;
-                let read_back = self.plugin.get_parameter(param_idx)?;
+                let read_back = self.plugin.get_parameter(param_idx).await?;
                 Ok::<_, anyhow::Error>(read_back)
             };
 
@@ -685,8 +685,10 @@ impl PluginTestRunner {
         // TS-H09.1: Ramp Mass 0→1→0 over 100 blocks
         let start = Instant::now();
         let result = async {
-            self.plugin.setup_processing(sample_rate, block_size)?;
-            self.plugin.set_active(true)?;
+            self.plugin
+                .setup_processing(sample_rate, block_size)
+                .await?;
+            self.plugin.set_active(true).await?;
 
             for block in 0..100 {
                 let value = if block < 50 {
@@ -698,10 +700,10 @@ impl PluginTestRunner {
 
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                self.plugin.process(&mut inputs, &mut outputs, &[])?;
+                self.plugin.process(&mut inputs, &mut outputs, &[]).await?;
             }
 
-            self.plugin.set_active(false)?;
+            self.plugin.set_active(false).await?;
             Ok::<_, anyhow::Error>(())
         };
 
@@ -724,8 +726,10 @@ impl PluginTestRunner {
         // TS-H09.2: Simultaneous Multi-Parameter Automation
         let start = Instant::now();
         let result = async {
-            self.plugin.setup_processing(sample_rate, block_size)?;
-            self.plugin.set_active(true)?;
+            self.plugin
+                .setup_processing(sample_rate, block_size)
+                .await?;
+            self.plugin.set_active(true).await?;
 
             for block in 0..200 {
                 let phase = block as f32 / 200.0 * 2.0 * std::f32::consts::PI;
@@ -737,10 +741,10 @@ impl PluginTestRunner {
 
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                self.plugin.process(&mut inputs, &mut outputs, &[])?;
+                self.plugin.process(&mut inputs, &mut outputs, &[]).await?;
             }
 
-            self.plugin.set_active(false)?;
+            self.plugin.set_active(false).await?;
             Ok::<_, anyhow::Error>(())
         };
 
@@ -774,7 +778,7 @@ impl PluginTestRunner {
             self.plugin.set_parameter(2, 0.3)?; // Reactivity
             self.plugin.set_parameter(0, 5.0 / 93.0)?; // Element 6
 
-            let state = self.plugin.get_state()?;
+            let state = self.plugin.get_state().await?;
             Ok::<_, anyhow::Error>(state)
         };
 
@@ -816,7 +820,7 @@ impl PluginTestRunner {
             self.plugin.set_parameter(2, 0.5)?;
             self.plugin.set_parameter(0, 0.0)?;
 
-            self.plugin.set_state(&state)?;
+            self.plugin.set_state(&state).await?;
 
             let mass = self.plugin.get_parameter(1)?;
             let reactivity = self.plugin.get_parameter(2)?;
@@ -864,11 +868,11 @@ impl PluginTestRunner {
                 self.plugin
                     .set_parameter(0, (test_element - 1) as f32 / 93.0)?;
 
-                let state = self.plugin.get_state()?;
+                let state = self.plugin.get_state().await?;
                 self.plugin.set_parameter(1, 0.5)?;
                 self.plugin.set_parameter(2, 0.5)?;
                 self.plugin.set_parameter(0, 0.0)?;
-                self.plugin.set_state(&state)?;
+                self.plugin.set_state(&state).await?;
 
                 let mass = self.plugin.get_parameter(1)?;
                 let reactivity = self.plugin.get_parameter(2)?;
@@ -911,8 +915,8 @@ impl PluginTestRunner {
             self.plugin.set_parameter(2, 0.5)?;
             self.plugin.set_parameter(0, 0.0)?;
 
-            let state = self.plugin.get_state()?;
-            self.plugin.set_state(&state)?;
+            let state = self.plugin.get_state().await?;
+            self.plugin.set_state(&state).await?;
 
             let mass = self.plugin.get_parameter(1)?;
             let reactivity = self.plugin.get_parameter(2)?;
@@ -942,8 +946,8 @@ impl PluginTestRunner {
         // TS-H10.5: Component State (Processor Side)
         let start = Instant::now();
         let result = async {
-            let comp_state = self.plugin.get_component_state()?;
-            self.plugin.set_component_state(&comp_state)?;
+            let comp_state = self.plugin.get_component_state().await?;
+            self.plugin.set_component_state(&comp_state).await?;
             Ok::<_, anyhow::Error>(comp_state.len())
         };
 
@@ -970,8 +974,10 @@ impl PluginTestRunner {
         let block_size = 64;
 
         let setup_result = async {
-            self.plugin.setup_processing(sample_rate, block_size)?;
-            self.plugin.set_active(true)?;
+            self.plugin
+                .setup_processing(sample_rate, block_size)
+                .await?;
+            self.plugin.set_active(true).await?;
             Ok::<_, anyhow::Error>(())
         };
 
@@ -1208,31 +1214,31 @@ impl PluginTestRunner {
                     let block_size = 256;
 
                     // Setup
-                    if let Err(e) = plugin.setup_processing(sample_rate, block_size) {
+                    if let Err(e) = plugin.setup_processing(sample_rate, block_size).await {
                         return (false, format!("Setup failed: {}", e));
                     }
-                    if let Err(e) = plugin.set_active(true) {
+                    if let Err(e) = plugin.set_active(true).await {
                         return (false, format!("Activate failed: {}", e));
                     }
 
                     // Process 1st block - should succeed
                     let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                     let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                    if let Err(e) = plugin.process(&mut inputs, &mut outputs, &[]) {
+                    if let Err(e) = plugin.process(&mut inputs, &mut outputs, &[]).await {
                         return (false, format!("1st process failed: {}", e));
                     }
 
                     // Process 2nd block - should succeed
                     let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                     let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                    if let Err(e) = plugin.process(&mut inputs, &mut outputs, &[]) {
+                    if let Err(e) = plugin.process(&mut inputs, &mut outputs, &[]).await {
                         return (false, format!("2nd process failed: {}", e));
                     }
 
                     // Process 3rd block - should trigger abort() in child process
                     let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                     let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                    let result = plugin.process(&mut inputs, &mut outputs, &[]);
+                    let result = plugin.process(&mut inputs, &mut outputs, &[]).await;
 
                     // The host should return an error because the child process crashed
                     match result {
@@ -1271,22 +1277,22 @@ impl PluginTestRunner {
                     let sample_rate = 44100.0;
                     let block_size = 256;
 
-                    if let Err(e) = plugin.setup_processing(sample_rate, block_size) {
+                    if let Err(e) = plugin.setup_processing(sample_rate, block_size).await {
                         return (false, format!("Setup failed: {}", e));
                     }
-                    if let Err(e) = plugin.set_active(true) {
+                    if let Err(e) = plugin.set_active(true).await {
                         return (false, format!("Activate failed: {}", e));
                     }
 
                     // Enable panic injection via Element Selector = 0 (normalized -1/93)
-                    if let Err(e) = plugin.set_parameter(0, ELEMENT_PANIC_NORM) {
+                    if let Err(e) = plugin.set_parameter(0, ELEMENT_PANIC_NORM).await {
                         return (false, format!("Failed to enable panic injection: {}", e));
                     }
 
                     // Now set a parameter (Mass) to trigger the panic
-                    let result = plugin.set_parameter(1, 0.5);
+                    let result = plugin.set_parameter(1, 0.5).await;
 
-                    let _ = plugin.set_active(false);
+                    let _ = plugin.set_active(false).await;
 
                     match result {
                         Err(e) => {
@@ -1325,31 +1331,31 @@ impl PluginTestRunner {
                     let sample_rate = 44100.0;
                     let block_size = 256;
 
-                    if let Err(e) = plugin.setup_processing(sample_rate, block_size) {
+                    if let Err(e) = plugin.setup_processing(sample_rate, block_size).await {
                         return (false, format!("Setup failed: {}", e));
                     }
-                    if let Err(e) = plugin.set_active(true) {
+                    if let Err(e) = plugin.set_active(true).await {
                         return (false, format!("Activate failed: {}", e));
                     }
 
                     // Process once normally to verify plugin works
                     let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                     let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                    if let Err(e) = plugin.process(&mut inputs, &mut outputs, &[]) {
+                    if let Err(e) = plugin.process(&mut inputs, &mut outputs, &[]).await {
                         return (false, format!("Initial process failed: {}", e));
                     }
 
                     // Enable hang injection via Element Selector = 95 (normalized 94/93)
-                    if let Err(e) = plugin.set_parameter(0, ELEMENT_HANG_NORM) {
+                    if let Err(e) = plugin.set_parameter(0, ELEMENT_HANG_NORM).await {
                         return (false, format!("Failed to enable hang injection: {}", e));
                     }
 
                     // Call process() - this should hang in the child process
                     let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                     let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                    let result = plugin.process(&mut inputs, &mut outputs, &[]);
+                    let result = plugin.process(&mut inputs, &mut outputs, &[]).await;
 
-                    let _ = plugin.set_active(false);
+                    let _ = plugin.set_active(false).await;
 
                     // The host should detect the hang and kill the child process, returning an error
                     match result {
@@ -1386,21 +1392,21 @@ impl PluginTestRunner {
                 let sample_rate = 44100.0;
                 let block_size = 256;
 
-                if let Err(e) = plugin.setup_processing(sample_rate, block_size) {
+                if let Err(e) = plugin.setup_processing(sample_rate, block_size).await {
                     return (false, format!("Setup failed: {}", e));
                 }
-                if let Err(e) = plugin.set_active(true) {
+                if let Err(e) = plugin.set_active(true).await {
                     return (false, format!("Activate failed: {}", e));
                 }
 
                 // Trigger crash (same as TS-H13.1)
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                let _ = plugin.process(&mut inputs, &mut outputs, &[]); // 1st
-                let _ = plugin.process(&mut inputs, &mut outputs, &[]); // 2nd
-                let result = plugin.process(&mut inputs, &mut outputs, &[]); // 3rd - crash
+                let _ = plugin.process(&mut inputs, &mut outputs, &[]).await; // 1st
+                let _ = plugin.process(&mut inputs, &mut outputs, &[]).await; // 2nd
+                let result = plugin.process(&mut inputs, &mut outputs, &[]).await; // 3rd - crash
 
-                let _ = plugin.set_active(false);
+                let _ = plugin.set_active(false).await;
 
                 let msg = if cfg!(target_os = "windows") {
                     match result {
@@ -1425,21 +1431,21 @@ impl PluginTestRunner {
                     let sample_rate = 44100.0;
                     let block_size = 256;
 
-                    if let Err(e) = plugin.setup_processing(sample_rate, block_size) {
+                    if let Err(e) = plugin.setup_processing(sample_rate, block_size).await {
                         return (false, format!("Setup failed: {}", e));
                     }
-                    if let Err(e) = plugin.set_active(true) {
+                    if let Err(e) = plugin.set_active(true).await {
                         return (false, format!("Activate failed: {}", e));
                     }
 
                     // Trigger crash (same as TS-H13.1)
                     let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                     let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                    let _ = plugin.process(&mut inputs, &mut outputs, &[]); // 1st
-                    let _ = plugin.process(&mut inputs, &mut outputs, &[]); // 2nd
-                    let result = plugin.process(&mut inputs, &mut outputs, &[]); // 3rd - crash
+                    let _ = plugin.process(&mut inputs, &mut outputs, &[]).await; // 1st
+                    let _ = plugin.process(&mut inputs, &mut outputs, &[]).await; // 2nd
+                    let result = plugin.process(&mut inputs, &mut outputs, &[]).await; // 3rd - crash
 
-                    let _ = plugin.set_active(false);
+                    let _ = plugin.set_active(false).await;
 
                     let msg = if cfg!(target_os = "linux") {
                         match result {
@@ -1465,14 +1471,16 @@ impl PluginTestRunner {
 
     /// Helper: Test process at specific sample rate and block size
     async fn test_process_at_config(&mut self, sample_rate: f32, block_size: usize) -> Result<()> {
-        self.plugin.setup_processing(sample_rate, block_size)?;
-        self.plugin.set_active(true)?;
+        self.plugin
+            .setup_processing(sample_rate, block_size)
+            .await?;
+        self.plugin.set_active(true).await?;
 
         let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
         let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-        self.plugin.process(&mut inputs, &mut outputs, &[])?;
+        self.plugin.process(&mut inputs, &mut outputs, &[]).await?;
 
-        self.plugin.set_active(false)?;
+        self.plugin.set_active(false).await?;
         Ok(())
     }
 
@@ -1484,8 +1492,10 @@ impl PluginTestRunner {
         num_blocks: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin.setup_processing(sample_rate, block_size)?;
-            self.plugin.set_active(true)?;
+            self.plugin
+                .setup_processing(sample_rate, block_size)
+                .await?;
+            self.plugin.set_active(true).await?;
             Ok::<_, anyhow::Error>(())
         };
 
@@ -1541,8 +1551,10 @@ impl PluginTestRunner {
         num_blocks: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin.setup_processing(sample_rate, block_size)?;
-            self.plugin.set_active(true)?;
+            self.plugin
+                .setup_processing(sample_rate, block_size)
+                .await?;
+            self.plugin.set_active(true).await?;
             Ok::<_, anyhow::Error>(())
         };
 
@@ -1602,8 +1614,10 @@ impl PluginTestRunner {
         num_blocks: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin.setup_processing(sample_rate, block_size)?;
-            self.plugin.set_active(true)?;
+            self.plugin
+                .setup_processing(sample_rate, block_size)
+                .await?;
+            self.plugin.set_active(true).await?;
             Ok::<_, anyhow::Error>(())
         };
 
@@ -1705,8 +1719,10 @@ impl PluginTestRunner {
         block_size: usize,
     ) -> (bool, String, String) {
         let setup = async {
-            self.plugin.setup_processing(sample_rate, block_size)?;
-            self.plugin.set_active(true)?;
+            self.plugin
+                .setup_processing(sample_rate, block_size)
+                .await?;
+            self.plugin.set_active(true).await?;
             Ok::<_, anyhow::Error>(())
         };
 
@@ -1716,9 +1732,13 @@ impl PluginTestRunner {
 
         let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
         let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-        let passed = self.plugin.process(&mut inputs, &mut outputs, &[]).is_ok();
+        let passed = self
+            .plugin
+            .process(&mut inputs, &mut outputs, &[])
+            .await
+            .is_ok();
 
-        let _ = self.plugin.set_active(false);
+        let _ = self.plugin.set_active(false).await;
 
         (
             passed,
