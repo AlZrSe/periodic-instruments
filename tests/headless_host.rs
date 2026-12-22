@@ -1487,8 +1487,7 @@ impl PluginTestRunner {
             self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
-        }
-        .await;
+        };
 
         if let Err(e) = setup {
             return (false, format!("Setup failed: {}", e), String::new());
@@ -1545,8 +1544,7 @@ impl PluginTestRunner {
             self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
-        }
-        .await;
+        };
 
         if let Err(e) = setup {
             return (false, format!("Setup failed: {}", e), String::new());
@@ -1607,8 +1605,7 @@ impl PluginTestRunner {
             self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
-        }
-        .await;
+        };
 
         if let Err(e) = setup {
             return (false, format!("Setup failed: {}", e), String::new());
@@ -1711,8 +1708,7 @@ impl PluginTestRunner {
             self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
-        }
-        .await;
+        };
 
         if let Err(e) = setup {
             return (false, format!("Setup failed: {}", e), String::new());
