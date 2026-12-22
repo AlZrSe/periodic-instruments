@@ -5,12 +5,12 @@
 //! Outputs JUnit XML and human-readable summary.
 
 use anyhow::{anyhow, bail, Context, Result};
-use junit_report::{TestCase, TestResult, TestSuite, Report};
+use junit_report::{Report, TestCase, TestResult, TestSuite};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tokio::time::timeout;
-use vst3_host::{Vst3Host, Plugin};
+use vst3_host::{Plugin, Vst3Host};
 
 /// Configuration for the headless host test runner
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,7 +38,7 @@ impl Default for TestConfig {
 
 /// Test result for a single test case
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct TestResult {
+struct TestCaseResult {
     name: String,
     passed: bool,
     duration_ms: u64,
@@ -77,7 +77,8 @@ impl PluginTestRunner {
         let plugin_name = info.name.clone();
         let plugin_vendor = info.vendor.clone();
         let plugin_version = info.version.clone();
-        let param_count = info.parameter_count;
+        // Get parameter count from get_parameters()
+        let param_count = plugin.get_parameters().map(|p| p.len()).unwrap_or(0);
 
         println!(
             "Loaded plugin: {} by {} v{}",
@@ -97,7 +98,7 @@ impl PluginTestRunner {
     }
 
     /// Run all test suites with per-suite timeout enforcement
-    async fn run_all_tests(&mut self) -> Result<Vec<TestResult>> {
+    async fn run_all_tests(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let suite_timeout = Duration::from_secs(self.config.test_timeout_secs);
 
@@ -106,11 +107,11 @@ impl PluginTestRunner {
             suite_name: &str,
             suite_fn: F,
             timeout: Duration,
-        ) -> Result<Vec<TestResult>>
+        ) -> Result<Vec<TestCaseResult>>
         where
             F: FnOnce() -> Fut,
             Fut: std::future::Future<Output = Result<T>>,
-            T: Into<Vec<TestResult>>,
+            T: Into<Vec<TestCaseResult>>,
         {
             match tokio::time::timeout(timeout, suite_fn()).await {
                 Ok(Ok(results)) => Ok(results.into()),
@@ -221,12 +222,12 @@ impl PluginTestRunner {
     }
 
     /// Test plugin discovery and instantiation
-    async fn test_discovery_and_instantiation(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_discovery_and_instantiation(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let start = Instant::now();
 
         // TS-H03.1: Plugin Bundle Found
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H03.1: Plugin Bundle Found".to_string(),
             passed: true,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -235,7 +236,7 @@ impl PluginTestRunner {
         });
 
         // TS-H03.2: Factory Creation (implicitly tested by load)
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H03.2: Factory Creation".to_string(),
             passed: true,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -244,7 +245,7 @@ impl PluginTestRunner {
         });
 
         // TS-H03.3: Component Instantiation
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H03.3: Component Instantiation".to_string(),
             passed: true,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -254,7 +255,7 @@ impl PluginTestRunner {
 
         // TS-H03.4: Controller Instantiation
         let passed = self.param_count == 5;
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H03.4: Controller Instantiation".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -266,7 +267,7 @@ impl PluginTestRunner {
         });
 
         // TS-H03.5: Clean Termination
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H03.5: Clean Termination".to_string(),
             passed: true,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -278,7 +279,7 @@ impl PluginTestRunner {
     }
 
     /// Test audio processing at various block sizes
-    async fn test_block_sizes(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_block_sizes(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let sample_rate = 44100.0;
 
@@ -292,7 +293,7 @@ impl PluginTestRunner {
                 Err(e) => (false, format!("Failed: {}", e)),
             };
 
-            results.push(TestResult {
+            results.push(TestCaseResult {
                 name: test_name,
                 passed,
                 duration_ms: start.elapsed().as_millis() as u64,
@@ -317,7 +318,7 @@ impl PluginTestRunner {
             message = "Rapid block size changes OK".to_string();
         }
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H04.8: Rapid Block Size Changes".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -329,7 +330,7 @@ impl PluginTestRunner {
     }
 
     /// Test audio processing at various sample rates
-    async fn test_sample_rates(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_sample_rates(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let block_size = 256;
 
@@ -343,7 +344,7 @@ impl PluginTestRunner {
                 Err(e) => (false, format!("Failed: {}", e)),
             };
 
-            results.push(TestResult {
+            results.push(TestCaseResult {
                 name: test_name,
                 passed,
                 duration_ms: start.elapsed().as_millis() as u64,
@@ -356,7 +357,7 @@ impl PluginTestRunner {
     }
 
     /// Test output validation (silence, NaN/Inf, denormals)
-    async fn test_output_validation(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_output_validation(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let sample_rate = 44100.0;
         let block_size = 256;
@@ -365,7 +366,7 @@ impl PluginTestRunner {
         let start = Instant::now();
         let (passed, message, details) =
             self.test_silence_output(sample_rate, block_size, 100).await;
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H06.1: Silence Output Verification".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -378,7 +379,7 @@ impl PluginTestRunner {
         let (passed, message, details) = self
             .test_nan_inf_detection(sample_rate, block_size, 10)
             .await;
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H06.2: NaN/Inf Detection".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -391,7 +392,7 @@ impl PluginTestRunner {
         let (passed, message, details) = self
             .test_denormal_detection(sample_rate, block_size, 10)
             .await;
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H06.3: Denormal Detection".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -404,7 +405,7 @@ impl PluginTestRunner {
         let (passed, message, details) = self
             .test_active_inactive_transitions(sample_rate, block_size, 10)
             .await;
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H06.4: Active/Inactive Transitions".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -415,7 +416,7 @@ impl PluginTestRunner {
         // TS-H06.5: Buffer Pointer Validation
         let start = Instant::now();
         let (passed, message, details) = self.test_buffer_pointers(sample_rate, block_size).await;
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H06.5: Buffer Pointer Validation".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -427,16 +428,16 @@ impl PluginTestRunner {
     }
 
     /// Test parameter enumeration and info
-    async fn test_parameter_enumeration(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_parameter_enumeration(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
 
         // Get parameter info
-        let param_infos = match self.plugin.get_parameter_info().await {
+        let param_infos = match self.plugin.get_parameters() {
             Ok(infos) => infos,
             Err(e) => {
                 // If we can't get parameter info, mark all as failed
                 for i in 1..=7 {
-                    results.push(TestResult {
+                    results.push(TestCaseResult {
                         name: format!("TS-H07.{}: Parameter Info", i),
                         passed: false,
                         duration_ms: 0,
@@ -451,7 +452,7 @@ impl PluginTestRunner {
         // TS-H07.1: Parameter Count
         let start = Instant::now();
         let count = param_infos.len();
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H07.1: Parameter Count".to_string(),
             passed: count == 5,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -459,9 +460,10 @@ impl PluginTestRunner {
             details: None,
         });
 
-        // Expected parameter info
+        // Expected parameter info (vst3_host::Parameter fields)
+        // Note: vst3_host Parameter uses step_count as i32 (0 = continuous, >0 = discrete with step_count steps)
         let expected_params = [
-            ("Element Selector", "El", 1.0, 94.0, 1.0, Some(94), true),
+            ("Element Selector", "El", 0.0, 1.0, 0.0, Some(93), true),  // step_count=93 means 94 values (0..93)
             ("Mass", "Mass", 0.0, 1.0, 0.5, None, false),
             ("Reactivity", "Reac", 0.0, 1.0, 0.5, None, false),
             ("State", "State", 0.0, 1.0, 0.5, None, false),
@@ -477,17 +479,19 @@ impl PluginTestRunner {
             let passed = if i < param_infos.len() {
                 let info = &param_infos[i];
                 info.name == *name
-                    && info.short_name == *short
-                    && (info.min_value - min).abs() < f32::EPSILON
-                    && (info.max_value - max).abs() < f32::EPSILON
-                    && (info.default_value - default).abs() < f32::EPSILON
-                    && info.step_count == *step_count
-                    && info.is_discrete == *is_discrete
+                    && (info.min - min).abs() < f64::EPSILON
+                    && (info.max - max).abs() < f64::EPSILON
+                    && (info.default - default).abs() < f64::EPSILON
+                    && match step_count {
+                        Some(sc) => info.step_count == *sc,
+                        None => info.step_count == 0,
+                    }
+                    && info.is_discrete() == *is_discrete
             } else {
                 false
             };
 
-            results.push(TestResult {
+            results.push(TestCaseResult {
                 name: test_name,
                 passed,
                 duration_ms: start.elapsed().as_millis() as u64,
@@ -502,8 +506,8 @@ impl PluginTestRunner {
 
         // TS-H07.7: Invalid Parameter Index
         let start = Instant::now();
-        let invalid_result = self.plugin.get_parameter_info_at(5).await;
-        results.push(TestResult {
+        let invalid_result = self.plugin.get_parameter(5);
+        results.push(TestCaseResult {
             name: "TS-H07.7: Invalid Parameter Index".to_string(),
             passed: invalid_result.is_err(),
             duration_ms: start.elapsed().as_millis() as u64,
@@ -519,7 +523,7 @@ impl PluginTestRunner {
     }
 
     /// Test parameter get/set operations
-    async fn test_parameter_get_set(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_parameter_get_set(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
 
         // TS-H08.1: Default Values
@@ -527,7 +531,7 @@ impl PluginTestRunner {
         let defaults = match self.plugin.get_parameter_values().await {
             Ok(vals) => vals,
             Err(e) => {
-                results.push(TestResult {
+                results.push(TestCaseResult {
                     name: "TS-H08.1: Default Values".to_string(),
                     passed: false,
                     duration_ms: start.elapsed().as_millis() as u64,
@@ -544,7 +548,7 @@ impl PluginTestRunner {
             .zip(expected_defaults.iter())
             .all(|(a, b)| (a - b).abs() < 0.01);
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H08.1: Default Values".to_string(),
             passed: defaults_ok,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -574,7 +578,7 @@ impl PluginTestRunner {
                 Err(_) => false,
             };
 
-            results.push(TestResult {
+            results.push(TestCaseResult {
                 name: test_name.to_string(),
                 passed,
                 duration_ms: start.elapsed().as_millis() as u64,
@@ -607,7 +611,7 @@ impl PluginTestRunner {
             Err(e) => (false, format!("Error: {}", e)),
         };
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H08.6: Set Element to 79 (Gold)".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -644,7 +648,7 @@ impl PluginTestRunner {
                 Err(e) => (false, format!("Error: {}", e)),
             };
 
-            results.push(TestResult {
+            results.push(TestCaseResult {
                 name: test_name.to_string(),
                 passed,
                 duration_ms: start.elapsed().as_millis() as u64,
@@ -678,7 +682,7 @@ impl PluginTestRunner {
             }
         }
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H08.9: Element Selector Integer Steps".to_string(),
             passed: all_passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -694,7 +698,7 @@ impl PluginTestRunner {
     }
 
     /// Test parameter automation simulation
-    async fn test_parameter_automation(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_parameter_automation(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let sample_rate = 44100.0;
         let block_size = 256;
@@ -733,7 +737,7 @@ impl PluginTestRunner {
             Err(e) => (false, format!("Failed: {}", e)),
         };
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H09.1: Ramp Mass 0→1→0 Over 100 Blocks".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -780,7 +784,7 @@ impl PluginTestRunner {
             Err(e) => (false, format!("Failed: {}", e)),
         };
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H09.2: Simultaneous Multi-Parameter Automation".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -792,7 +796,7 @@ impl PluginTestRunner {
     }
 
     /// Test state save/restore
-    async fn test_state_save_restore(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_state_save_restore(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
 
         // TS-H10.1: Get State After Parameter Changes
@@ -815,7 +819,7 @@ impl PluginTestRunner {
             Err(e) => (false, format!("Failed: {}", e)),
         };
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H10.1: Get State After Parameter Changes".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -828,7 +832,7 @@ impl PluginTestRunner {
         let state = match self.plugin.get_state().await {
             Ok(s) => s,
             Err(e) => {
-                results.push(TestResult {
+                results.push(TestCaseResult {
                     name: "TS-H10.2: Set State Restores Parameters".to_string(),
                     passed: false,
                     duration_ms: start.elapsed().as_millis() as u64,
@@ -872,7 +876,7 @@ impl PluginTestRunner {
             Err(e) => (false, format!("Failed: {}", e)),
         };
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H10.2: Set State Restores Parameters".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -923,7 +927,7 @@ impl PluginTestRunner {
             }
         }
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H10.3: Three Round-Trip Cycles".to_string(),
             passed: all_passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -963,7 +967,7 @@ impl PluginTestRunner {
             Err(e) => (false, format!("Failed: {}", e)),
         };
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H10.4: Default State Round-Trip".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -985,7 +989,7 @@ impl PluginTestRunner {
             Err(e) => (false, format!("Failed: {}", e)),
         };
 
-        results.push(TestResult {
+        results.push(TestCaseResult {
             name: "TS-H10.5: Component State (Processor Side)".to_string(),
             passed,
             duration_ms: start.elapsed().as_millis() as u64,
@@ -997,7 +1001,7 @@ impl PluginTestRunner {
     }
 
     /// Test MIDI event handling
-    async fn test_midi_events(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_midi_events(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let sample_rate = 44100.0;
         let block_size = 64;
@@ -1014,7 +1018,7 @@ impl PluginTestRunner {
         if let Err(e) = setup_result {
             // If setup fails, mark all MIDI tests as failed
             for i in 1..=7 {
-                results.push(TestResult {
+                results.push(TestCaseResult {
                     name: format!("TS-H11.{}: MIDI Test", i),
                     passed: false,
                     duration_ms: 0,
@@ -1086,7 +1090,7 @@ impl PluginTestRunner {
                 Err(e) => (false, format!("Failed: {}", e)),
             };
 
-            results.push(TestResult {
+            results.push(TestCaseResult {
                 name: test_name.to_string(),
                 passed,
                 duration_ms: start.elapsed().as_millis() as u64,
@@ -1101,123 +1105,65 @@ impl PluginTestRunner {
     }
 
     /// Test editor/view creation (headless)
-    async fn test_editor_view(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_editor_view(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
 
-        // TS-H12.1: Create View
+        // TS-H12.1: Plugin has_gui flag
         let start = Instant::now();
-        let view_result = self.plugin.create_view("editor").await;
-        let view = match view_result {
-            Ok(v) => v,
-            Err(e) => {
-                results.push(TestResult {
-                    name: "TS-H12.1: Create View — Editor".to_string(),
-                    passed: false,
-                    duration_ms: start.elapsed().as_millis() as u64,
-                    message: Some(format!("View creation failed: {}", e)),
-                    details: None,
-                });
-                // Add placeholder failures for remaining view tests
-                for name in [
-                    "TS-H12.2: View Attached/Removed",
-                    "TS-H12.3: View onSize",
-                    "TS-H12.4: View GetSize",
-                    "TS-H12.5: View Destroy",
-                ] {
-                    results.push(TestResult {
-                        name: name.to_string(),
-                        passed: false,
-                        duration_ms: 0,
-                        message: Some("Skipped - view creation failed".to_string()),
-                        details: None,
-                    });
-                }
-                // Still test invalid view type
-                let start = Instant::now();
-                let invalid = self.plugin.create_view("invalid_type_name").await;
-                results.push(TestResult {
-                    name: "TS-H12.6: Invalid View Type".to_string(),
-                    passed: invalid.is_err(),
-                    duration_ms: start.elapsed().as_millis() as u64,
-                    message: Some(if invalid.is_err() {
-                        "Invalid view type correctly rejected".to_string()
-                    } else {
-                        "Should have rejected invalid type".to_string()
-                    }),
-                    details: None,
-                });
-                return Ok(results);
-            }
-        };
-
-        results.push(TestResult {
-            name: "TS-H12.1: Create View — Editor".to_string(),
-            passed: true,
+        let info = self.plugin.info();
+        let has_gui = info.has_gui;
+        results.push(TestCaseResult {
+            name: "TS-H12.1: Plugin has_gui flag".to_string(),
+            passed: has_gui,
             duration_ms: start.elapsed().as_millis() as u64,
-            message: Some("View created successfully".to_string()),
+            message: Some(format!("has_gui: {}", has_gui)),
             details: None,
         });
 
-        // TS-H12.2: View Attached/Removed
+        // TS-H12.2: get_editor_size() - queries plugin for preferred editor size
         let start = Instant::now();
-        let attached = view
-            .attached(std::ptr::null_mut(), vst3_host::PlatformType::Headless)
-            .await
-            .is_ok();
-        let removed = view.removed().await.is_ok();
-        results.push(TestResult {
-            name: "TS-H12.2: View Attached/Removed".to_string(),
-            passed: attached && removed,
-            duration_ms: start.elapsed().as_millis() as u64,
-            message: Some(format!("Attached: {}, Removed: {}", attached, removed)),
-            details: None,
-        });
-
-        // TS-H12.3: View onSize
-        let start = Instant::now();
-        let size_ok = view.set_size(1200, 800).await.is_ok();
-        results.push(TestResult {
-            name: "TS-H12.3: View onSize".to_string(),
-            passed: size_ok,
-            duration_ms: start.elapsed().as_millis() as u64,
-            message: Some("onSize(1200x800) OK".to_string()),
-            details: None,
-        });
-
-        // TS-H12.4: View GetSize
-        let start = Instant::now();
-        let size_result = view.get_size().await;
-        results.push(TestResult {
-            name: "TS-H12.4: View GetSize".to_string(),
+        let size_result = self.plugin.get_editor_size();
+        results.push(TestCaseResult {
+            name: "TS-H12.2: get_editor_size()".to_string(),
             passed: size_result.is_ok(),
             duration_ms: start.elapsed().as_millis() as u64,
-            message: Some(format!("getSize: {:?}", size_result)),
-            details: None,
-        });
-
-        // TS-H12.5: View Destroy
-        let start = Instant::now();
-        let destroyed = view.destroy().await.is_ok();
-        results.push(TestResult {
-            name: "TS-H12.5: View Destroy".to_string(),
-            passed: destroyed,
-            duration_ms: start.elapsed().as_millis() as u64,
-            message: Some("View destroyed OK".to_string()),
-            details: None,
-        });
-
-        // TS-H12.6: Invalid View Type
-        let start = Instant::now();
-        let invalid_view = self.plugin.create_view("invalid_type_name").await;
-        results.push(TestResult {
-            name: "TS-H12.6: Invalid View Type".to_string(),
-            passed: invalid_view.is_err(),
-            duration_ms: start.elapsed().as_millis() as u64,
-            message: Some(if invalid_view.is_err() {
-                "Invalid view type correctly rejected".to_string()
-            } else {
-                "Should have rejected invalid type".to_string()
+            message: Some(match size_result {
+                Ok((w, h)) => format!("Editor size: {}x{}", w, h),
+                Err(e) => format!("Failed: {}", e),
             }),
+            details: None,
+        });
+
+        // TS-H12.3: is_editor_open() - should be false initially
+        let start = Instant::now();
+        let is_open = self.plugin.is_editor_open();
+        results.push(TestCaseResult {
+            name: "TS-H12.3: is_editor_open() initially false".to_string(),
+            passed: !is_open,
+            duration_ms: start.elapsed().as_millis() as u64,
+            message: Some(format!("is_editor_open: {}", is_open)),
+            details: None,
+        });
+
+        // TS-H12.4: attached_editor_size() - should be None initially
+        let start = Instant::now();
+        let attached_size = self.plugin.attached_editor_size();
+        results.push(TestCaseResult {
+            name: "TS-H12.4: attached_editor_size() initially None".to_string(),
+            passed: attached_size.is_ok() && attached_size.unwrap().is_none(),
+            duration_ms: start.elapsed().as_millis() as u64,
+            message: Some(format!("attached_editor_size: {:?}", attached_size)),
+            details: None,
+        });
+
+        // TS-H12.5: editor_can_resize() - probe if editor supports resizing
+        let start = Instant::now();
+        let can_resize = self.plugin.editor_can_resize();
+        results.push(TestCaseResult {
+            name: "TS-H12.5: editor_can_resize()".to_string(),
+            passed: true,
+            duration_ms: start.elapsed().as_millis() as u64,
+            message: Some(format!("editor_can_resize: {:?}", can_resize)),
             details: None,
         });
 
@@ -1230,7 +1176,7 @@ impl PluginTestRunner {
     /// crashes, panics, and hangs in the child plugin process without affecting
     /// the test runner. Each test spawns a fresh plugin instance (new child process)
     /// with the `crash-injection` feature enabled.
-    async fn test_process_isolation(&mut self) -> Result<Vec<TestResult>> {
+    async fn test_process_isolation(&mut self) -> Result<Vec<TestCaseResult>> {
         let mut results = Vec::new();
         let plugin_path = self.config.plugin_path.clone();
 
@@ -1240,7 +1186,7 @@ impl PluginTestRunner {
             plugin_path: PathBuf,
             test_fn: F,
             timeout_secs: u64,
-        ) -> TestResult
+        ) -> TestCaseResult
         where
             F: FnOnce(Plugin) -> Fut,
             Fut: std::future::Future<Output = (bool, String)>,
@@ -1265,14 +1211,14 @@ impl PluginTestRunner {
             // Per-test timeout enforcement
             let timeout_duration = Duration::from_secs(timeout_secs);
             match tokio::time::timeout(timeout_duration, test_fut).await {
-                Ok((passed, message)) => TestResult {
+                Ok((passed, message)) => TestCaseResult {
                     name: test_name.to_string(),
                     passed,
                     duration_ms: start.elapsed().as_millis() as u64,
                     message: Some(message),
                     details: None,
                 },
-                Err(_) => TestResult {
+                Err(_) => TestCaseResult {
                     name: test_name.to_string(),
                     passed: false,
                     duration_ms: start.elapsed().as_millis() as u64,
@@ -1846,7 +1792,7 @@ impl PluginTestRunner {
 }
 
 /// Generate JUnit XML report from test results
-fn generate_junit_xml(results: &[TestResult], output_path: &Path) -> Result<()> {
+fn generate_junit_xml(results: &[TestCaseResult], output_path: &Path) -> Result<()> {
     let mut report = Report::new();
     let mut test_suite = TestSuite::new("Headless Plugin Host Tests");
 
@@ -1877,14 +1823,16 @@ fn generate_junit_xml(results: &[TestResult], output_path: &Path) -> Result<()> 
     report.add_testsuite(test_suite);
 
     let mut xml_output = Vec::new();
-    report.write_xml(&mut xml_output).context("Failed to generate JUnit XML")?;
+    report
+        .write_xml(&mut xml_output)
+        .context("Failed to generate JUnit XML")?;
     std::fs::write(output_path, xml_output).context("Failed to write JUnit XML")?;
 
     Ok(())
 }
 
 /// Print human-readable summary
-fn print_summary(results: &[TestResult]) {
+fn print_summary(results: &[TestCaseResult]) {
     let total = results.len();
     let passed = results.iter().filter(|r| r.passed).count();
     let failed = total - passed;

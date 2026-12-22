@@ -92,17 +92,15 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H07: 6-parameter enumeration
     // ============================================================
     let t_start = std::time::Instant::now();
-    let params = match plugin.get_parameters() {
-        Ok(p) => p,
-        Err(e) => {
-            results.push(TestResult::fail(
-                "TS-H07.1",
-                &format!("Failed to get parameters: {}", e),
-                t_start.elapsed().as_millis() as u64,
-            ));
-            return results;
-        }
-    };
+    let params = plugin.get_parameters().unwrap_or_default();
+    if params.is_empty() {
+        results.push(TestResult::fail(
+            "TS-H07.1",
+            "Failed to get parameters: empty result",
+            t_start.elapsed().as_millis() as u64,
+        ));
+        return results;
+    }
     if params.len() == 6 {
         let expected_names = [
             "Master Gain",
@@ -249,13 +247,11 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
             flags_ok = false;
             break;
         }
-        let new_params = match plugin.get_parameters() {
-            Ok(p) => p,
-            Err(_) => {
-                flags_ok = false;
-                break;
-            }
-        };
+        let new_params = plugin.get_parameters().unwrap_or_default();
+        if new_params.is_empty() {
+            flags_ok = false;
+            break;
+        }
         if (new_params[i].value - test_val).abs() > 0.01 {
             flags_ok = false;
             break;
@@ -336,10 +332,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let mut all_clamp_high = true;
     for i in 2..6 {
         let _ = plugin.set_parameter(i as u32, 1.5);
-        let params = match plugin.get_parameters() {
-            Ok(p) => p,
-            Err(_) => vec![],
-        };
+        let params = plugin.get_parameters().unwrap_or_default();
         if params.is_empty() || (params[i].value - 1.0).abs() > 0.01 {
             all_clamp_high = false;
             break;
@@ -364,10 +357,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let mut all_clamp_low = true;
     for i in 2..6 {
         let _ = plugin.set_parameter(i as u32, -0.5);
-        let params = match plugin.get_parameters() {
-            Ok(p) => p,
-            Err(_) => vec![],
-        };
+        let params = plugin.get_parameters().unwrap_or_default();
         if params.is_empty() || (params[i].value - 0.0).abs() > 0.01 {
             all_clamp_low = false;
             break;
@@ -508,10 +498,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let _ = plugin.set_parameter(0, 0.25);
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
     let _ = plugin.process_audio(&mut buffers);
-    let params_after = match plugin.get_parameters() {
-        Ok(p) => p,
-        Err(_) => vec![],
-    };
+    let params_after = plugin.get_parameters().unwrap_or_default();
     if !params_after.is_empty() && (params_after[0].value - 0.25).abs() < 0.01 {
         results.push(TestResult::pass(
             "TS-H15.1",
@@ -531,10 +518,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     let _ = plugin.set_parameter(1, 0.5); // ~Element 48
     let mut buffers = create_buffers(NUM_CHANNELS, BLOCK_SIZE, SAMPLE_RATE);
     let _ = plugin.process_audio(&mut buffers);
-    let params_after = match plugin.get_parameters() {
-        Ok(p) => p,
-        Err(_) => vec![],
-    };
+    let params_after = plugin.get_parameters().unwrap_or_default();
     // Normalized 0.5 ≈ element 48
     if !params_after.is_empty() && params_after[1].value > 0.45 && params_after[1].value < 0.55 {
         results.push(TestResult::pass(
