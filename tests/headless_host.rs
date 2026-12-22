@@ -553,8 +553,7 @@ impl PluginTestRunner {
                 self.plugin.set_parameter(param_idx, value)?;
                 let read_back = self.plugin.get_parameter(param_idx)?;
                 Ok::<_, anyhow::Error>(read_back)
-            }
-            .await;
+            };
 
             let passed = match result {
                 Ok(read_back) => (read_back - value).abs() < 0.001,
@@ -580,8 +579,7 @@ impl PluginTestRunner {
             self.plugin.set_parameter(0, element_norm)?;
             let read_back = self.plugin.get_parameter(0)?;
             Ok::<_, anyhow::Error>(read_back)
-        }
-        .await;
+        };
 
         let (passed, message) = match result {
             Ok(read_back) => {
@@ -614,8 +612,7 @@ impl PluginTestRunner {
                 self.plugin.set_parameter(param_idx, input)?;
                 let read_back = self.plugin.get_parameter(param_idx)?;
                 Ok::<_, anyhow::Error>(read_back)
-            }
-            .await;
+            };
 
             let (passed, message) = match result {
                 Ok(read_back) => {
@@ -650,8 +647,7 @@ impl PluginTestRunner {
                 self.plugin.set_parameter(0, norm)?;
                 let read_back = self.plugin.get_parameter(0)?;
                 Ok::<_, anyhow::Error>(read_back)
-            }
-            .await;
+            };
 
             match result {
                 Ok(read_back) => {
@@ -707,8 +703,7 @@ impl PluginTestRunner {
 
             self.plugin.set_active(false)?;
             Ok::<_, anyhow::Error>(())
-        }
-        .await;
+        };
 
         let (passed, message) = match result {
             Ok(_) => (
@@ -747,8 +742,7 @@ impl PluginTestRunner {
 
             self.plugin.set_active(false)?;
             Ok::<_, anyhow::Error>(())
-        }
-        .await;
+        };
 
         let (passed, message) = match result {
             Ok(_) => (
@@ -782,8 +776,7 @@ impl PluginTestRunner {
 
             let state = self.plugin.get_state()?;
             Ok::<_, anyhow::Error>(state)
-        }
-        .await;
+        };
 
         let (passed, message) = match result {
             Ok(state) => (
@@ -831,8 +824,7 @@ impl PluginTestRunner {
             let element_val = (element * 93.0).round() as u8 + 1;
 
             Ok::<_, anyhow::Error>((mass, reactivity, element_val))
-        }
-        .await;
+        };
 
         let (passed, message) = match result {
             Ok((mass, reactivity, element_val)) => {
@@ -927,8 +919,7 @@ impl PluginTestRunner {
             let element = self.plugin.get_parameter(0)?;
 
             Ok::<_, anyhow::Error>((mass, reactivity, element))
-        }
-        .await;
+        };
 
         let (passed, message) = match result {
             Ok((mass, reactivity, element)) => {
@@ -954,8 +945,7 @@ impl PluginTestRunner {
             let comp_state = self.plugin.get_component_state()?;
             self.plugin.set_component_state(&comp_state)?;
             Ok::<_, anyhow::Error>(comp_state.len())
-        }
-        .await;
+        };
 
         let (passed, message) = match result {
             Ok(len) => (len > 0, format!("Component state size: {} bytes", len)),
@@ -983,8 +973,7 @@ impl PluginTestRunner {
             self.plugin.setup_processing(sample_rate, block_size)?;
             self.plugin.set_active(true)?;
             Ok::<_, anyhow::Error>(())
-        }
-        .await;
+        };
 
         if let Err(e) = setup_result {
             // If setup fails, mark all MIDI tests as failed
@@ -1052,8 +1041,7 @@ impl PluginTestRunner {
                 self.plugin
                     .process(&mut inputs, &mut outputs, &midi_events)?;
                 Ok::<_, anyhow::Error>(())
-            }
-            .await;
+            };
 
             let (passed, message) = match result {
                 Ok(_) => (true, success_msg.to_string()),
