@@ -9,10 +9,6 @@ use crate::core::envelope::{Adsr, Stage};
 use crate::core::filter::Filter;
 use crate::core::oscillator::Oscillator;
 use crate::core::patch::Patch;
-use crate::elements::mapping::{
-    default_macro_mod_ranges, ElementPatch, EnvelopePatch, FilterPatch, FxChainPatch, MacroKnobs,
-    OscillatorPatch,
-};
 
 /// Subtractive synthesis engine.
 /// One oscillator, one filter (SVF), one amplitude envelope per voice.
@@ -130,9 +126,7 @@ impl VoiceEngine for SubtractiveEngine {
                 self.active = false;
                 self.in_release = false;
                 // Fill remaining with silence
-                for j in (i * 2)..output.len() {
-                    output[j] = 0.0;
-                }
+                output[(i * 2)..].fill(0.0);
                 break;
             }
 

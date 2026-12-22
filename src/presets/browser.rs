@@ -4,12 +4,11 @@
 //! VSTGUI editor to display and interact with the preset browser.
 
 use crate::core::patch::Patch;
-use crate::presets::factory;
-use crate::presets::model::{Preset, PresetIndex, PresetIndexEntry, GroupCategory};
-use crate::presets::user::UserPresetManager;
 use crate::plugin::processor::ParamEvent;
+use crate::presets::factory;
+use crate::presets::model::{GroupCategory, Preset, PresetIndex, PresetIndexEntry};
+use crate::presets::user::UserPresetManager;
 use crossbeam_channel::Sender;
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 // ============================================================================
@@ -146,9 +145,15 @@ pub enum BrowserMessage {
     /// Rename user preset
     RenamePreset { old_name: String, new_name: String },
     /// Export preset
-    ExportPreset { file_name: String, path: std::path::PathBuf },
+    ExportPreset {
+        file_name: String,
+        path: std::path::PathBuf,
+    },
     /// Import preset
-    ImportPreset { path: std::path::PathBuf, new_name: Option<String> },
+    ImportPreset {
+        path: std::path::PathBuf,
+        new_name: Option<String>,
+    },
     /// Clear all filters
     ClearFilters,
 }
@@ -193,6 +198,9 @@ impl BrowserFilter {
     }
 }
 
+/// Callback invoked after a preset is loaded.
+type PresetLoadedCallback = Box<dyn Fn(&Preset) + Send + Sync>;
+
 /// Preset browser state for UI (new API)
 pub struct PresetBrowser {
     /// User preset manager
@@ -210,7 +218,7 @@ pub struct PresetBrowser {
     /// Parameter event sender (for loading presets)
     param_sender: Sender<ParamEvent>,
     /// Callback when a preset is loaded (for UI updates)
-    on_preset_loaded: Option<Box<dyn Fn(&Preset) + Send + Sync>>,
+    on_preset_loaded: Option<PresetLoadedCallback>,
 }
 
 impl PresetBrowser {
@@ -391,7 +399,11 @@ impl PresetBrowser {
     /// Select by file name (legacy compatibility)
     pub fn select(&mut self, file_name: Option<&str>) {
         if let Some(name) = file_name {
-            if let Some(pos) = self.filtered_entries.iter().position(|e| e.file_name == name) {
+            if let Some(pos) = self
+                .filtered_entries
+                .iter()
+                .position(|e| e.file_name == name)
+            {
                 self.selected_index = Some(pos);
             }
         } else {
@@ -464,7 +476,10 @@ impl PresetBrowser {
     pub fn load_preset(&self, file_name: &str) -> Result<Preset, Box<dyn std::error::Error>> {
         // Check if factory preset
         if file_name.starts_with("factory_") {
-            if let Some(z) = file_name.strip_prefix("factory_").and_then(|s| s.strip_suffix(".json")) {
+            if let Some(z) = file_name
+                .strip_prefix("factory_")
+                .and_then(|s| s.strip_suffix(".json"))
+            {
                 if let Ok(atomic_number) = z.parse::<u8>() {
                     return Ok(factory::get_factory_preset(atomic_number).unwrap());
                 }
@@ -533,14 +548,20 @@ impl PresetBrowser {
     }
 
     /// Save user preset from preview (legacy compatibility)
-    pub fn save_user_preset_legacy(&mut self, file_name: &str) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn save_user_preset_legacy(
+        &mut self,
+        _file_name: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         // This would need the current patch from the plugin
         // For legacy compatibility, return an error indicating plugin context needed
         Err("save_user_preset requires plugin context (current patch)".into())
     }
 
     /// Delete a user preset
-    pub fn delete_user_preset(&mut self, file_name: &str) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn delete_user_preset(
+        &mut self,
+        file_name: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         {
             let mut user_mgr = self.user_manager.lock().unwrap();
             user_mgr.delete_preset(file_name)?;
@@ -603,11 +624,7 @@ impl PresetBrowser {
     /// Get available groups (1–18) that have presets
     pub fn available_groups(&self) -> Vec<u8> {
         let index = self.index.lock().unwrap();
-        let mut groups: Vec<u8> = index
-            .presets
-            .values()
-            .map(|e| e.metadata.group)
-            .collect();
+        let mut groups: Vec<u8> = index.presets.values().map(|e| e.metadata.group).collect();
         groups.sort();
         groups.dedup();
         groups
@@ -616,11 +633,7 @@ impl PresetBrowser {
     /// Get available periods (1–7) that have presets
     pub fn available_periods(&self) -> Vec<u8> {
         let index = self.index.lock().unwrap();
-        let mut periods: Vec<u8> = index
-            .presets
-            .values()
-            .map(|e| e.metadata.period)
-            .collect();
+        let mut periods: Vec<u8> = index.presets.values().map(|e| e.metadata.period).collect();
         periods.sort();
         periods.dedup();
         periods
@@ -629,11 +642,7 @@ impl PresetBrowser {
     /// Get available blocks that have presets
     pub fn available_blocks(&self) -> Vec<char> {
         let index = self.index.lock().unwrap();
-        let mut blocks: Vec<char> = index
-            .presets
-            .values()
-            .map(|e| e.metadata.block)
-            .collect();
+        let mut blocks: Vec<char> = index.presets.values().map(|e| e.metadata.block).collect();
         blocks.sort();
         blocks.dedup();
         blocks
@@ -712,7 +721,8 @@ impl PresetBrowser {
         name: &str,
         author: &str,
     ) -> Result<String, Box<dyn std::error::Error>> {
-        let preset = crate::presets::user::create_user_preset_from_patch(patch, spec, name, author)?;
+        let preset =
+            crate::presets::user::create_user_preset_from_patch(patch, spec, name, author)?;
         let file_name = crate::presets::user::get_unique_filename(name)?;
         crate::presets::user::save_user_preset(&preset, &file_name)?;
         self.refresh()?;
@@ -720,12 +730,20 @@ impl PresetBrowser {
     }
 
     /// Export a user preset to a file (legacy compatibility)
-    pub fn export_preset(&self, file_name: &str, destination: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn export_preset(
+        &self,
+        file_name: &str,
+        destination: &std::path::Path,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         crate::presets::user::export_user_preset(file_name, destination).map_err(Into::into)
     }
 
     /// Import a user preset from a file (legacy compatibility)
-    pub fn import_preset(&mut self, source: &std::path::Path, new_name: Option<&str>) -> Result<String, Box<dyn std::error::Error>> {
+    pub fn import_preset(
+        &mut self,
+        source: &std::path::Path,
+        new_name: Option<&str>,
+    ) -> Result<String, Box<dyn std::error::Error>> {
         let name = crate::presets::user::import_user_preset(source, new_name)?;
         self.refresh()?;
         Ok(name)
@@ -733,6 +751,7 @@ impl PresetBrowser {
 }
 
 // C-compatible interface for VSTGUI editor
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub mod ffi {
     use super::*;
     use std::os::raw::c_char;
@@ -743,7 +762,7 @@ pub mod ffi {
     /// Create a new preset browser
     #[no_mangle]
     pub extern "C" fn preset_browser_create(
-        param_sender_ptr: *mut std::ffi::c_void,
+        _param_sender_ptr: *mut std::ffi::c_void,
     ) -> *mut PresetBrowserHandle {
         // In real implementation, we'd need to properly pass the sender
         // For now, this is a placeholder
@@ -866,10 +885,6 @@ pub mod ffi {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::engine::EngineKind;
-    use crate::core::element_config::MacroKnobs;
-    use crate::core::patch::Patch;
-    use crate::elements::registry::ElementRegistry;
     use crossbeam_channel::bounded;
 
     fn create_test_browser() -> PresetBrowser {

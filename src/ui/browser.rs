@@ -118,13 +118,11 @@ impl BrowserView {
 
     /// Render the browser view
     pub fn view(&self) -> Element<'_, BrowserViewMessage> {
-        let search_bar = row![
-            text_input("Search presets...", &self.search_input)
-                .on_input(BrowserViewMessage::SearchChanged)
-                .padding(8)
-                .size(14)
-                .width(Length::Fill),
-        ]
+        let search_bar = row![text_input("Search presets...", &self.search_input)
+            .on_input(BrowserViewMessage::SearchChanged)
+            .padding(8)
+            .size(14)
+            .width(Length::Fill),]
         .spacing(8)
         .padding(8);
 
@@ -158,7 +156,7 @@ impl BrowserView {
                 Space::with_height(Length::Fill),
             ]
             .spacing(8)
-            .padding(16)
+            .padding(16),
         );
 
         let save_button = button(text("Save Preset").size(14))

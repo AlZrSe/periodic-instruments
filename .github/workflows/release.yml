@@ -1,0 +1,309 @@
+# Release Workflow for Periodic Instruments
+# Triggered on version tags (v*)
+# Builds, packages, zips, computes SHA-256, attaches to GitHub Release
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write  # Needed to create releases and upload assets
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # ------------------------------------------------------------
+  # Build and Package for all platforms
+  # ------------------------------------------------------------
+  build-and-package:
+    name: Build & Package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            artifact_name: periodic-instruments-windows
+            binary_name: "Periodic Instruments.vst3"
+            bundle_subdir: x86_64-win
+          - os: ubuntu-latest
+            platform: linux
+            artifact_name: periodic-instruments-linux
+            binary_name: "libPeriodicInstruments.so"
+            bundle_subdir: x86_64-linux
+
+    steps:
+      # --- Checkout ---
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0  # For version info
+
+      # --- Verify VST3 SDK submodule ---
+      - name: Verify VST3 SDK submodule
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          ls -la vst3sdk/
+          ls -la vst3sdk/public.sdk/
+          ls -la vst3sdk/vstgui4/
+
+      # --- Setup Rust (pinned via rust-toolchain.toml) ---
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: ${{ matrix.os == 'windows-latest' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}
+
+      # --- Cache Cargo ---
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      # --- System Dependencies (Linux) ---
+      - name: Install Linux dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev \
+            alsa-utils \
+            libudev-dev \
+            libdbus-1-dev \
+            libxcb1-dev \
+            libx11-xcb-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            pkg-config \
+            clang \
+            lld \
+            cmake \
+            libxext-dev \
+            libx11-dev \
+            libxi-dev \
+            libxrender-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libxxf86vm-dev \
+            libfreetype-dev \
+            libfontconfig1-dev \
+            libcairo2-dev \
+            libpango1.0-dev \
+            libglib2.0-dev \
+            libxkbcommon-x11-dev \
+            libxcb-util-dev \
+            libxcb-cursor-dev \
+            libxcb-keysyms1-dev \
+            libxcb-xkb-dev \
+            wayland-protocols \
+            libwayland-bin \
+            jq \
+            zip
+          export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:${PKG_CONFIG_PATH}"
+
+      # --- System Dependencies (Windows) ---
+      - name: Setup MSVC environment
+        if: matrix.os == 'windows-latest'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      # --- Build Release ---
+      - name: Build release
+        run: cargo build --release --all-features
+        timeout-minutes: 25
+
+      # --- Package VST3 Bundle (using packaging script) ---
+      - name: Package VST3 bundle
+        shell: bash
+        run: |
+          chmod +x scripts/package_vst3.sh
+          ./scripts/package_vst3.sh --platform ${{ matrix.platform }} --out-dir target/release
+
+      # --- Verify Bundle ---
+      - name: Verify VST3 bundle
+        shell: bash
+        run: |
+          BUNDLE="target/release/Periodic Instruments.vst3"
+          echo "=== Verifying bundle for ${{ matrix.platform }} ==="
+          find "$BUNDLE" -type f | sort
+          cat "$BUNDLE/Contents/Resources/moduleinfo.json"
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            BIN="$BUNDLE/Contents/x86_64-win/Periodic Instruments.vst3"
+          else
+            BIN="$BUNDLE/Contents/x86_64-linux/libPeriodicInstruments.so"
+          fi
+          if [ ! -f "$BIN" ] || [ ! -s "$BIN" ]; then
+            echo "ERROR: Binary not found or empty"
+            exit 1
+          fi
+          echo "Binary OK: $(stat -c%s "$BIN" 2>/dev/null || stat -f%z "$BIN") bytes"
+
+      # --- Create ZIP Archive ---
+      - name: Create ZIP archive
+        id: zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_NAME="${{ matrix.artifact_name }}-${{ github.ref_name }}.zip"
+          cd target/release
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            7z a -tzip "$GITHUB_WORKSPACE/$ZIP_NAME" "Periodic Instruments.vst3" > /dev/null
+          else
+            zip -r -q "$GITHUB_WORKSPACE/$ZIP_NAME" "Periodic Instruments.vst3"
+          fi
+          # ZIP_PATH is relative to the workspace root so upload-artifact and
+          # the SHA-256 step can consume it without parent-directory paths.
+          echo "ZIP_NAME=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+          echo "ZIP_PATH=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+          ls -la "$GITHUB_WORKSPACE/$ZIP_NAME"
+
+      # --- Compute SHA-256 ---
+      - name: Compute SHA-256
+        id: sha256
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          SHA=$(sha256sum "${{ steps.zip.outputs.ZIP_NAME }}" | cut -d' ' -f1)
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "${{ steps.zip.outputs.ZIP_NAME }}  $SHA" >> target/release/SHA256SUMS.txt
+          cat target/release/SHA256SUMS.txt
+
+      # --- Upload ZIP as artifact for release job ---
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ steps.zip.outputs.ZIP_PATH }}
+          retention-days: 1
+
+      # --- Upload SHA256SUMS ---
+      - name: Upload SHA256SUMS
+        uses: actions/upload-artifact@v4
+        with:
+          name: sha256sums-${{ matrix.platform }}
+          path: target/release/SHA256SUMS.txt
+          retention-days: 1
+
+  # ------------------------------------------------------------
+  # Create GitHub Release with Assets
+  # ------------------------------------------------------------
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: build-and-package
+    timeout-minutes: 10
+    if: success()
+    steps:
+      # --- Download all platform artifacts ---
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: periodic-instruments-windows
+          path: artifacts/windows
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: periodic-instruments-linux
+          path: artifacts/linux
+
+      - name: Download SHA256SUMS
+        uses: actions/download-artifact@v4
+        with:
+          name: sha256sums-windows
+          path: artifacts/sha256-windows
+
+      - name: Download SHA256SUMS (Linux)
+        uses: actions/download-artifact@v4
+        with:
+          name: sha256sums-linux
+          path: artifacts/sha256-linux
+
+      # --- Combine SHA256SUMS ---
+      - name: Combine SHA256SUMS
+        run: |
+          cat artifacts/sha256-windows/SHA256SUMS.txt artifacts/sha256-linux/SHA256SUMS.txt > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # --- Generate Release Notes ---
+      - name: Generate Release Notes
+        id: release_notes
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cat > RELEASE_NOTES.md <<EOF
+          # Periodic Instruments ${{ github.ref_name }}
+
+          ## Installation
+
+          ### Windows (FL Studio, Reaper, Bitwig, etc.)
+          1. Download \`periodic-instruments-windows-${{ github.ref_name }}.zip\`
+          2. Extract the \`Periodic Instruments.vst3\` folder
+          3. Copy the **entire** folder to:
+             \`\`\`
+             C:\\Program Files\\Common Files\\VST3\\
+             \`\`\`
+             (Administrator rights required)
+          4. In your DAW, trigger a plugin rescan (FL Studio: Plugin Manager → Find more plugins / Refresh)
+
+          ### Linux (Reaper, Bitwig, Ardour, etc.)
+          1. Download \`periodic-instruments-linux-${{ github.ref_name }}.zip\`
+          2. Extract the \`Periodic Instruments.vst3\` folder
+          3. Copy to:
+             \`\`\`
+             ~/.vst3/
+             \`\`\`
+             or system-wide (requires sudo):
+             \`\`\`
+             /usr/lib/vst3/
+             \`\`\`
+          4. Rescan plugins in your DAW
+
+          ## Verification
+          SHA-256 checksums:
+          \`\`\`
+          $(cat SHA256SUMS.txt)
+          \`\`\`
+
+          Verify with:
+          \`\`\`bash
+          sha256sum -c SHA256SUMS.txt
+          \`\`\`
+
+          ## Changes
+          See [CHANGELOG](https://github.com/AlZrSe/periodic-instruments/blob/main/CHANGELOG.md) (if available) or commit history.
+
+          ---
+          **Note:** This is an unsigned build. Windows SmartScreen / macOS Gatekeeper may warn on first run.
+          This is expected for open-source projects without code signing certificates.
+          EOF
+          cat RELEASE_NOTES.md
+
+      # --- Create Release ---
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Periodic Instruments ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            artifacts/windows/periodic-instruments-windows-${{ github.ref_name }}.zip
+            artifacts/linux/periodic-instruments-linux-${{ github.ref_name }}.zip
+            SHA256SUMS.txt
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -10,7 +10,7 @@ use crate::core::patch::Patch;
 /// Wavetable synthesis engine (stub).
 #[derive(Debug)]
 pub struct WavetableEngine {
-    sample_rate: f32,
+    _sample_rate: f32,
     active: bool,
     // MPE state (stored but not used in stub)
     mpe_bend: f32,
@@ -24,7 +24,7 @@ impl WavetableEngine {
         #[cfg(debug_assertions)]
         eprintln!("[stub] WavetableEngine created at {} Hz", sample_rate);
         Self {
-            sample_rate,
+            _sample_rate: sample_rate,
             active: false,
             mpe_bend: 0.0,
             mpe_pressure: 0.0,
@@ -79,7 +79,7 @@ impl VoiceEngine for WavetableEngine {
 /// Granular synthesis engine (stub).
 #[derive(Debug)]
 pub struct GranularEngine {
-    sample_rate: f32,
+    _sample_rate: f32,
     active: bool,
     // MPE state (stored but not used in stub)
     mpe_bend: f32,
@@ -93,7 +93,7 @@ impl GranularEngine {
         #[cfg(debug_assertions)]
         eprintln!("[stub] GranularEngine created at {} Hz", sample_rate);
         Self {
-            sample_rate,
+            _sample_rate: sample_rate,
             active: false,
             mpe_bend: 0.0,
             mpe_pressure: 0.0,
@@ -147,7 +147,7 @@ impl VoiceEngine for GranularEngine {
 /// Physical modeling engine (stub).
 #[derive(Debug)]
 pub struct PhysicalModelingEngine {
-    sample_rate: f32,
+    _sample_rate: f32,
     active: bool,
     // MPE state (stored but not used in stub)
     mpe_bend: f32,
@@ -164,7 +164,7 @@ impl PhysicalModelingEngine {
             sample_rate
         );
         Self {
-            sample_rate,
+            _sample_rate: sample_rate,
             active: false,
             mpe_bend: 0.0,
             mpe_pressure: 0.0,

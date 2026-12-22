@@ -301,12 +301,12 @@ impl Patch {
 
     /// Check if patch is compatible with engine kind.
     pub fn compatible_with(&self, kind: EngineKind) -> bool {
-        self.engine_kind.map_or(true, |k| k == kind as u8)
+        self.engine_kind.is_none_or(|k| k == kind as u8)
     }
 
     /// Get engine kind from patch, or None if not specified
     pub fn get_engine_kind(&self) -> Option<EngineKind> {
-        self.engine_kind.and_then(|k| EngineKind::from_repr(k))
+        self.engine_kind.and_then(EngineKind::from_repr)
     }
 
     /// Serialize to JSON string
@@ -651,9 +651,11 @@ mod tests {
 
     #[test]
     fn test_subtractive_patch() {
-        let mut sub = SubtractivePatch::default();
-        sub.waveform = Some(1);
-        sub.filter_type = Some(0);
+        let sub = SubtractivePatch {
+            waveform: Some(1),
+            filter_type: Some(0),
+            ..Default::default()
+        };
 
         let patch = Patch {
             engine_kind: Some(EngineKind::Subtractive as u8),
@@ -667,9 +669,11 @@ mod tests {
 
     #[test]
     fn test_fm_patch() {
-        let mut fm = FMPatch::default();
-        fm.ratio = Some(2.0);
-        fm.mod_index = Some(5.0);
+        let fm = FMPatch {
+            ratio: Some(2.0),
+            mod_index: Some(5.0),
+            ..Default::default()
+        };
 
         let patch = Patch {
             engine_kind: Some(EngineKind::FM as u8),
@@ -683,9 +687,11 @@ mod tests {
 
     #[test]
     fn test_granular_patch() {
-        let mut gran = GranularPatch::default();
-        gran.grain_size_ms = Some(50.0);
-        gran.density = Some(100.0);
+        let gran = GranularPatch {
+            grain_size_ms: Some(50.0),
+            density: Some(100.0),
+            ..Default::default()
+        };
 
         let patch = Patch {
             engine_kind: Some(EngineKind::Granular as u8),

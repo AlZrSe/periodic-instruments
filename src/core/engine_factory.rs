@@ -1,6 +1,6 @@
 //! Engine Factory — maps ElementCategory to EngineKind and creates engine instances.
 
-use crate::core::engine::{EngineKind, PatchError, VoiceEngine};
+use crate::core::engine::{EngineKind, VoiceEngine};
 use crate::core::patch::Patch;
 use crate::elements::factory::{get_element_category, ElementCategory};
 use crate::engines::fm::FMEngine;

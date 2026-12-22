@@ -1160,9 +1160,8 @@ mod midi_learn_tests {
 // VST3 Program List Support
 // ============================================================================
 
-use crate::elements::factory::ElementCategory as GroupCategory;
 use crate::elements::registry::ElementRegistry;
-use crate::presets::model::{PresetIndex, PresetMetadata};
+use crate::presets::model::PresetIndex;
 
 /// VST3 Program List for Periodic Instruments
 ///
@@ -1286,6 +1285,7 @@ impl ProgramChangeEvent {
 mod program_list_tests {
     use super::*;
     use crate::presets::factory;
+    use crate::presets::model::PresetMetadata;
 
     #[test]
     fn test_program_list_factory_presets() {
@@ -1318,7 +1318,7 @@ mod program_list_tests {
             file_name: "my_preset.json".to_string(),
             metadata: PresetMetadata::from_patch(
                 &factory::get_factory_preset(26).unwrap().patch,
-                &spec,
+                spec,
                 false,
             ),
             schema_version: 1,
@@ -1356,8 +1356,12 @@ mod program_list_tests {
         assert_eq!(prog, Some(94)); // Plutonium
 
         // Not found
-        assert!(program_list.find_program_number("nonexistent.json", true).is_none());
-        assert!(program_list.find_program_number("factory_026.json", false).is_none());
+        assert!(program_list
+            .find_program_number("nonexistent.json", true)
+            .is_none());
+        assert!(program_list
+            .find_program_number("factory_026.json", false)
+            .is_none());
     }
 
     #[test]

@@ -1226,42 +1226,4 @@ PresetBrowserView::PresetEntry PeriodicInstrumentsEditor::createPresetEntryFromU
     };
 }
 
-void PeriodicInstrumentsEditor::layoutPresetBrowserScreen() {
-    if (!screens[kScreenPresetBrowser] || !presetBrowserView) return;
-    
-    VSTGUI::CRect bounds = getViewSize();
-    int32_t margin = 20;
-    int32_t navBarHeight = 50;
-    int32_t headerHeight = 60; // Title height
-    
-    // Update preset browser view size
-    VSTGUI::CRect browserRect(margin, headerHeight, 
-                              bounds.right - margin,
-                              bounds.bottom - margin - navBarHeight);
-    presetBrowserView->setViewSize(browserRect);
-    presetBrowserView->setMouseableArea(browserRect);
-}
-
-void PeriodicInstrumentsEditor::layoutSettingsScreen() {
-    if (!screens[kScreenSettings] || !settingsView) return;
-    
-    VSTGUI::CRect bounds = getViewSize();
-    int32_t margin = 20;
-    int32_t navBarHeight = 50;
-    int32_t headerHeight = 60;
-    
-    VSTGUI::CRect settingsRect(margin, headerHeight,
-                              bounds.right - margin,
-                              bounds.bottom - margin - navBarHeight);
-    settingsView.get()->setViewSize(settingsRect);
-    settingsView.get()->setMouseableArea(settingsRect);
-}
-
-} // namespace PeriodicInstruments 
-  
-  
-  
-  
-  
-  
- 
+} // namespace PeriodicInstruments

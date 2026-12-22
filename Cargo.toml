@@ -74,13 +74,12 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
-[profile.release.with-debug]
-inherits = "release"
-debug = true
-
 [profile.bench]
 inherits = "release"
 lto = true
+
+[lints]
+workspace = true
 
 [[bench]]
 name = "voice_manager"

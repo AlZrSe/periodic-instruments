@@ -51,11 +51,20 @@ fn main() {
         println!("cargo:rustc-link-lib=uuid");
     } else if cfg!(target_os = "linux") {
         println!("cargo:rustc-link-lib=static=periodic_instruments_editor");
+        // The editor archive references VSTGUI symbols; uidescription itself
+        // references vstgui, so emit them in dependency order.
+        println!("cargo:rustc-link-lib=static=vstgui_uidescription");
+        println!("cargo:rustc-link-lib=static=vstgui");
         println!("cargo:rustc-link-lib=dylib=dl");
         println!("cargo:rustc-link-lib=dylib=pthread");
         println!("cargo:rustc-link-lib=dylib=rt");
         println!("cargo:rustc-link-lib=X11");
         println!("cargo:rustc-link-lib=Xext");
+        // VSTGUI4's Linux backend pulls in xcb, xkbcommon, glib, cairo,
+        // pango, fontconfig, freetype and wayland client libraries. They are
+        // linked PRIVATE into the static C++ archive, so Rust must emit them
+        // explicitly to resolve symbols in the final cdylib.
+        emit_linux_pkg_config_libs();
     } else if cfg!(target_os = "macos") {
         println!("cargo:rustc-link-lib=static=periodic_instruments_editor");
         println!("cargo:rustc-link-lib=framework=Cocoa");
@@ -76,6 +85,61 @@ fn main() {
     // Post-build: create VST3 bundle
     if env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default() != "wasm" {
         create_vst3_bundle();
+    }
+}
+
+/// Emit `cargo:rustc-link-*` directives for the Linux libraries required by
+/// VSTGUI4's X11/cairo/pango backend (queried from pkg-config so transitive
+/// dependencies are covered as well).
+fn emit_linux_pkg_config_libs() {
+    let modules = [
+        "x11",
+        "xext",
+        "xcb",
+        "xcb-util",
+        "xcb-cursor",
+        "xcb-keysyms",
+        "xcb-xkb",
+        "xkbcommon",
+        "xkbcommon-x11",
+        "glib-2.0",
+        "cairo",
+        "pangocairo",
+        "pangoft2",
+        "fontconfig",
+        "freetype2",
+        "wayland-client",
+        "wayland-cursor",
+        "wayland-egl",
+    ];
+    let mut args: Vec<&str> = vec!["--libs-only-L", "--libs-only-l"];
+    args.extend(modules);
+    match Command::new("pkg-config").args(&args).output() {
+        Ok(output) if output.status.success() => {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let mut seen = std::collections::HashSet::new();
+            for token in stdout.split_whitespace() {
+                if let Some(lib) = token.strip_prefix("-l") {
+                    if seen.insert(lib.to_string()) {
+                        println!("cargo:rustc-link-lib=dylib={}", lib);
+                    }
+                } else if let Some(dir) = token.strip_prefix("-L") {
+                    println!("cargo:rustc-link-search=native={}", dir);
+                }
+            }
+        }
+        Ok(output) => {
+            println!(
+                "cargo:warning=pkg-config failed for VSTGUI Linux libraries: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        Err(err) => {
+            println!(
+                "cargo:warning=pkg-config not available for VSTGUI Linux libraries: {}",
+                err
+            );
+        }
     }
 }
 
@@ -211,6 +275,11 @@ fn lib_candidates(
                 .join("vst3sdk")
                 .join("vstgui4")
                 .join("vstgui")
+                .join("lib"),
+            build_dir
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
                 .join("lib")
                 .join(cmake_profile),
             build_dir
@@ -224,6 +293,11 @@ fn lib_candidates(
     } else {
         // vstgui_uidescription
         vec![
+            build_dir
+                .join("vst3sdk")
+                .join("vstgui4")
+                .join("vstgui")
+                .join("uidescription"),
             build_dir
                 .join("vst3sdk")
                 .join("vstgui4")
@@ -270,7 +344,10 @@ fn build_vstgui() {
     let profile = env::var("PROFILE").unwrap_or_else(|_| "release".to_string());
     let cmake_profile = cmake_profile_name(&profile);
     let target_root = cargo_target_dir(&manifest_dir);
-    let build_dir = target_root.join("vstgui_build").join(&profile);
+    // Use a separate build tree from pre-PIC caches so stale static
+    // libraries without -fPIC are never reused when linking the Rust
+    // cdylib/example shared objects on Linux.
+    let build_dir = target_root.join("vstgui_build_pic").join(&profile);
     std::fs::create_dir_all(&build_dir).ok();
 
     let editor_candidates = lib_candidates(
@@ -314,33 +391,77 @@ fn build_vstgui() {
         // Passed explicitly so CMake does not guess from a relative path.
         let editor_out_dir = target_root.join(&cmake_profile);
 
-        // Configure CMake
-        let mut cmake_cmd = Command::new("cmake");
-        cmake_cmd.current_dir(&manifest_dir).args([
-            "-B",
-            build_dir.to_str().unwrap(),
-            "-S",
-            manifest_dir.to_str().unwrap(),
-            "-DCMAKE_BUILD_TYPE=",
-            &format!("-DPERIODIC_EDITOR_OUTPUT_DIR={}", editor_out_dir.display()),
-        ]);
-
-        // Add VST3_SDK if found
-        if let Some(sdk) = find_vst3_sdk() {
-            cmake_cmd.arg(format!("-DVST3_SDK={}", sdk.display()));
-        }
-
-        // Platform-specific generator
+        // Platform-specific generator arguments. Windows runners ship varying
+        // Visual Studio versions (e.g. VS 18 2026 on newer images, VS 17 2022
+        // on older ones), so probe known generators instead of hard-coding
+        // one and failing configuration outright.
+        #[allow(unused_mut)]
+        let mut generator_attempts: Vec<Vec<&str>> = vec![vec![]];
         if cfg!(target_os = "windows") {
-            cmake_cmd.args(["-G", "Visual Studio 17 2022", "-A", "x64"]);
+            generator_attempts = vec![
+                vec!["-G", "Visual Studio 18 2026", "-A", "x64"],
+                vec!["-G", "Visual Studio 17 2022", "-A", "x64"],
+            ];
         }
 
-        let cmake_status = cmake_cmd.status();
-        if !cmake_status.map(|s| s.success()).unwrap_or(false) {
+        let sdk_path = find_vst3_sdk();
+        let mut configured = false;
+        let mut last_error = String::new();
+        for (attempt_index, generator_args) in generator_attempts.iter().enumerate() {
+            // Start from a clean build tree so a failed configure attempt
+            // (e.g. unsupported generator) cannot poison the next one with a
+            // mismatched CMakeCache.txt.
+            if build_dir.exists() {
+                std::fs::remove_dir_all(&build_dir).ok();
+            }
+            std::fs::create_dir_all(&build_dir).ok();
+
+            let mut cmake_cmd = Command::new("cmake");
+            cmake_cmd.current_dir(&manifest_dir).args([
+                "-B",
+                build_dir.to_str().unwrap(),
+                "-S",
+                manifest_dir.to_str().unwrap(),
+                "-DCMAKE_BUILD_TYPE=",
+                "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
+                &format!("-DPERIODIC_EDITOR_OUTPUT_DIR={}", editor_out_dir.display()),
+                "-DVSTGUI_STANDALONE=OFF",
+                "-DVSTGUI_TOOLS=OFF",
+            ]);
+
+            // Add VST3_SDK if found
+            if let Some(sdk) = &sdk_path {
+                cmake_cmd.arg(format!("-DVST3_SDK={}", sdk.display()));
+            }
+
+            cmake_cmd.args(generator_args);
+
+            let status = cmake_cmd.status();
+            if status.map(|s| s.success()).unwrap_or(false) {
+                configured = true;
+                if !generator_args.is_empty() {
+                    println!(
+                        "cargo:info=VSTGUI4 configured with generator {}",
+                        generator_args[1]
+                    );
+                }
+                break;
+            }
+
+            last_error = format!(
+                "attempt {} with args {:?} failed",
+                attempt_index + 1,
+                generator_args
+            );
+            eprintln!("cargo:warning=CMake configure {}", last_error);
+        }
+
+        if !configured {
             panic!(
-                "CMake configure for VSTGUI failed (see CMake output above). \
-                 Cannot link periodic_instruments_editor.lib without it. \
+                "CMake configure for VSTGUI failed after all attempts ({}; see CMake \
+                 output above). Cannot link periodic_instruments_editor.lib without it. \
                  Build dir: {}",
+                last_error,
                 build_dir.display()
             );
         }
@@ -348,12 +469,14 @@ fn build_vstgui() {
         // Build. Use the CMake-capitalised config name: passing Cargo's
         // lowercase "release" made MSBuild use it verbatim as a directory
         // segment ($(Configuration)=release), doubling the config subdir.
+        // `--parallel` keeps both Makefiles and MSBuild multi-core.
         let mut build_cmd = Command::new("cmake");
         build_cmd.current_dir(&manifest_dir).args([
             "--build",
             build_dir.to_str().unwrap(),
             "--config",
             &cmake_profile,
+            "--parallel",
             "--target",
             "periodic_instruments_editor",
         ]);
@@ -439,19 +562,19 @@ fn create_vst3_bundle() {
 fn create_windows_bundle(out_dir: &Path, plugin_name: &str, bundle_name: &str) {
     use std::fs;
 
-    let dll_name = format!("{}.dll", plugin_name);
-    let dll_path = out_dir.join(&dll_name);
-
-    if !dll_path.exists() {
-        // Try alternative naming
-        let alt_dll = out_dir.join("periodic_instruments.dll");
-        if alt_dll.exists() {
-            fs::copy(&alt_dll, &dll_path).ok();
-        } else {
-            eprintln!("Warning: DLL not found at {:?}", dll_path);
-            return;
-        }
-    }
+    // VST3 on Windows loads the module binary from Contents/x86_64-win with
+    // a `.vst3` extension (the file itself is a PE DLL).
+    let dll_name = format!("{}.vst3", plugin_name);
+    let cargo_dll = out_dir.join("periodic_instruments.dll");
+    let legacy_dll = out_dir.join(format!("{}.dll", plugin_name));
+    let dll_path = if cargo_dll.exists() {
+        cargo_dll
+    } else if legacy_dll.exists() {
+        legacy_dll
+    } else {
+        eprintln!("Warning: DLL not found at {:?}", cargo_dll);
+        return;
+    };
 
     let bundle_dir = out_dir.join(bundle_name);
     let contents_dir = bundle_dir.join("Contents");

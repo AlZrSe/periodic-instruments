@@ -20,6 +20,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          submodules: recursive
           fetch-depth: 0  # Needed for baseline comparison
 
       - name: Install Rust toolchain
@@ -32,10 +33,17 @@ jobs:
         with:
           key: "cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}"
 
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Run Benchmarks
         id: bench
+        shell: pwsh
         run: |
-          cargo bench --bench voice_manager -- --output-format json > criterion_results.json
+          # Criterion 0.5 supports `criterion` and `bencher` output formats only.
+          # Use PowerShell (not Git Bash) so MSVC link.exe wins over Git's link.exe.
+          cargo bench --bench voice_manager -- --output-format bencher | Tee-Object -FilePath criterion_results.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download Baseline Artifact
         if: github.event_name == 'pull_request'
@@ -46,20 +54,18 @@ jobs:
         continue-on-error: true
 
       - name: Compare Against Baseline
-        if: github.event_name == 'pull_request' && hashFiles('baseline/baseline_results.json') != ''
+        if: github.event_name == 'pull_request' && hashFiles('baseline/criterion_results.txt') != ''
+        shell: pwsh
         run: |
-          python scripts/compare_benchmarks.py \
-            --current criterion_results.json \
-            --baseline baseline/baseline_results.json \
-            --threshold 0.10 \
-            --noise-floor 0.03
+          python scripts/compare_benchmarks.py --current criterion_results.txt --baseline baseline/criterion_results.txt --threshold 0.10 --noise-floor 0.03
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Benchmark Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: criterion-results-${{ github.run_id }}
           path: |
-            criterion_results.json
+            criterion_results.txt
             target/criterion/**/report/*
           retention-days: 30
 
@@ -68,7 +74,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: perf-baseline-latest
-          path: criterion_results.json
+          path: criterion_results.txt
           retention-days: 365
 
   # Quality gates (run in parallel with bench)

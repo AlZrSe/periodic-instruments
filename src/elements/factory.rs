@@ -3,7 +3,6 @@
 //! Provides 10 chemical group categories (per docs/elements.md) mapped to synthesis engine kinds.
 
 use super::category::ElementCategory as BlockCategory;
-use crate::core::engine::EngineKind;
 use serde::{Deserialize, Serialize};
 
 /// Element synthesis type enumeration
@@ -83,7 +82,7 @@ pub fn get_element_category(atomic_number: u8) -> ElementCategory {
         // Metalloids (B, Si, Ge, As, Sb, Te, Po) - check before PostTransitionMetal due to overlap (Sb=51, Po=84)
         5 | 14 | 32 | 33 | 51 | 52 | 84 => ElementCategory::Metalloid,
         // Post-transition metals (Al, Ga, In, Tl, Sn, Pb, Bi, Po, Nh, Fl, Mc, Lv)
-        13 | 31 | 49 | 50 | 51 | 81 | 82 | 83 | 84 => ElementCategory::PostTransitionMetal,
+        13 | 31 | 49 | 50 | 81 | 82 | 83 => ElementCategory::PostTransitionMetal,
         // Nonmetals (C, N, O, P, S, Se)
         6 | 7 | 8 | 15 | 16 | 34 => ElementCategory::Nonmetal,
         // Halogens (F, Cl, Br, I, At)
@@ -120,9 +119,7 @@ pub fn block_category_to_group_category(block: BlockCategory) -> ElementCategory
 
 /// Element Patch Factory — creates ElementPatch from ElementSpec + MacroKnobs
 pub mod patch_factory {
-    use super::super::mapping::{
-        default_macro_mod_ranges, ElementPatch, MacroKnobs, MacroModRanges,
-    };
+    use super::super::mapping::{default_macro_mod_ranges, ElementPatch, MacroKnobs};
     use super::super::spec::ElementSpec;
     use crate::core::oscillator::Waveform;
 
@@ -192,7 +189,7 @@ pub mod patch_factory {
     }
 
     /// Create an ElementPatch from ElementSpec and MacroKnobs
-    pub fn create_patch(spec: &ElementSpec, macros: MacroKnobs) -> ElementPatch {
+    pub fn create_patch(spec: &ElementSpec, _macros: MacroKnobs) -> ElementPatch {
         let category = super::get_element_category(spec.atomic_number);
 
         // Map all properties
