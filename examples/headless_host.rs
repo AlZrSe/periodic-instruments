@@ -292,10 +292,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H08.1: Master Gain clamping - values > 1.0 clamp to 1.0 (normalized)
     let t_start = std::time::Instant::now();
     let _ = plugin.set_parameter(0, 1.5);
-    let params = match plugin.get_parameters() {
-        Ok(p) => p,
-        Err(_) => vec![],
-    };
+    let params = plugin.get_parameters().unwrap_or_default();
     if !params.is_empty() && (params[0].value - 1.0).abs() < 0.01 {
         results.push(TestResult::pass(
             "TS-H08.1",
@@ -307,7 +304,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
             "TS-H08.1",
             &format!(
                 "Master Gain didn't clamp >1.0: got {}",
-                params.get(0).map(|p| p.value).unwrap_or(-1.0)
+                params.get(0).map_or(-1.0, |p| p.value)
             ),
             t_start.elapsed().as_millis() as u64,
         ));
@@ -316,10 +313,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H08.2: Master Gain clamping - values < 0.0 clamp to 0.0
     let t_start = std::time::Instant::now();
     let _ = plugin.set_parameter(0, -0.5);
-    let params = match plugin.get_parameters() {
-        Ok(p) => p,
-        Err(_) => vec![],
-    };
+    let params = plugin.get_parameters().unwrap_or_default();
     if !params.is_empty() && (params[0].value - 0.0).abs() < 0.01 {
         results.push(TestResult::pass(
             "TS-H08.2",
@@ -331,7 +325,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
             "TS-H08.2",
             &format!(
                 "Master Gain didn't clamp <0.0: got {}",
-                params.get(0).map(|p| p.value).unwrap_or(-1.0)
+                params.get(0).map_or(-1.0, |p| p.value)
             ),
             t_start.elapsed().as_millis() as u64,
         ));
@@ -396,10 +390,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H08.5: Element Selector clamps >94 to 94
     let t_start = std::time::Instant::now();
     let _ = plugin.set_parameter(1, 1.1); // Normalized >1.0
-    let params = match plugin.get_parameters() {
-        Ok(p) => p,
-        Err(_) => vec![],
-    };
+    let params = plugin.get_parameters().unwrap_or_default();
     // Element selector normalized: 1.0 = element 94
     if !params.is_empty() && (params[1].value - 1.0).abs() < 0.01 {
         results.push(TestResult::pass(
@@ -412,7 +403,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
             "TS-H08.5",
             &format!(
                 "Element Selector didn't clamp >1.0: got {}",
-                params.get(1).map(|p| p.value).unwrap_or(-1.0)
+                params.get(1).map_or(-1.0, |p| p.value)
             ),
             t_start.elapsed().as_millis() as u64,
         ));
@@ -421,10 +412,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
     // TS-H08.6: Element Selector clamps <1 to 1
     let t_start = std::time::Instant::now();
     let _ = plugin.set_parameter(1, -0.1);
-    let params = match plugin.get_parameters() {
-        Ok(p) => p,
-        Err(_) => vec![],
-    };
+    let params = plugin.get_parameters().unwrap_or_default();
     if !params.is_empty() && (params[1].value - 0.0).abs() < 0.01 {
         // Normalized 0.0 = element 1
         results.push(TestResult::pass(
@@ -437,7 +425,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
             "TS-H08.6",
             &format!(
                 "Element Selector didn't clamp <0.0: got {}",
-                params.get(1).map(|p| p.value).unwrap_or(-1.0)
+                params.get(1).map_or(-1.0, |p| p.value)
             ),
             t_start.elapsed().as_millis() as u64,
         ));
@@ -559,7 +547,7 @@ fn run_headless_tests(plugin_path: &PathBuf) -> Vec<TestResult> {
             "TS-H15.2",
             &format!(
                 "Element Selector change didn't propagate: got {}",
-                params_after.get(1).map(|p| p.value).unwrap_or(-1.0)
+                params_after.get(1).map_or(-1.0, |p| p.value)
             ),
             t_start.elapsed().as_millis() as u64,
         ));

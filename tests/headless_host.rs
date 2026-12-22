@@ -5,12 +5,12 @@
 //! Outputs JUnit XML and human-readable summary.
 
 use anyhow::{anyhow, bail, Context, Result};
-use junit_report::{TestCase, TestCaseStatus, TestSuite, TestSuites};
+use junit_report::{TestCase, TestResult, TestSuite, Report};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tokio::time::timeout;
-use vst3_host::{Host, PluginInstance};
+use vst3_host::{Vst3Host, Plugin};
 
 /// Configuration for the headless host test runner
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,8 +49,8 @@ struct TestResult {
 /// Plugin test runner using vst3-host
 struct PluginTestRunner {
     config: TestConfig,
-    host: Host,
-    plugin: PluginInstance,
+    host: Vst3Host,
+    plugin: Plugin,
     plugin_name: String,
     plugin_vendor: String,
     plugin_version: String,
@@ -67,7 +67,7 @@ impl PluginTestRunner {
 
         println!("Loading plugin from: {}", plugin_path.display());
 
-        let host = Host::new().context("Failed to create VST3 host")?;
+        let mut host = Vst3Host::new().context("Failed to create VST3 host")?;
 
         let plugin = host
             .load_plugin(&plugin_path)
@@ -1242,14 +1242,14 @@ impl PluginTestRunner {
             timeout_secs: u64,
         ) -> TestResult
         where
-            F: FnOnce(PluginInstance) -> Fut,
+            F: FnOnce(Plugin) -> Fut,
             Fut: std::future::Future<Output = (bool, String)>,
         {
             let start = Instant::now();
             let test_fut = async {
                 // Create a fresh host and plugin instance for each test
                 // This ensures process isolation - each plugin runs in its own child process
-                let host = match Host::new() {
+                let mut host = match Vst3Host::new() {
                     Ok(h) => h,
                     Err(e) => return (false, format!("Failed to create host: {}", e)),
                 };
@@ -1847,7 +1847,7 @@ impl PluginTestRunner {
 
 /// Generate JUnit XML report from test results
 fn generate_junit_xml(results: &[TestResult], output_path: &Path) -> Result<()> {
-    let mut test_suites = TestSuites::new();
+    let mut report = Report::new();
     let mut test_suite = TestSuite::new("Headless Plugin Host Tests");
 
     test_suite
@@ -1859,26 +1859,26 @@ fn generate_junit_xml(results: &[TestResult], output_path: &Path) -> Result<()> 
 
     for result in results {
         let status = if result.passed {
-            TestCaseStatus::Success
+            TestResult::Success
         } else {
-            TestCaseStatus::Failure {
+            TestResult::Failure {
+                type_: "assertion".to_string(),
                 message: result.message.clone().unwrap_or_default(),
-                details: result.details.clone(),
+                cause: result.details.clone(),
             }
         };
 
         let test_case = TestCase::new(result.name.clone(), status)
             .with_time(Duration::from_millis(result.duration_ms));
 
-        test_suite.test_cases.push(test_case);
+        test_suite.add_testcase(test_case);
     }
 
-    test_suites.test_suites.push(test_suite);
+    report.add_testsuite(test_suite);
 
-    let xml = test_suites
-        .to_xml_string()
-        .context("Failed to generate JUnit XML")?;
-    std::fs::write(output_path, xml).context("Failed to write JUnit XML")?;
+    let mut xml_output = Vec::new();
+    report.write_xml(&mut xml_output).context("Failed to generate JUnit XML")?;
+    std::fs::write(output_path, xml_output).context("Failed to write JUnit XML")?;
 
     Ok(())
 }

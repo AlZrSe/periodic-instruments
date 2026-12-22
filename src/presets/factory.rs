@@ -86,6 +86,7 @@ pub fn build_factory_index() -> crate::presets::model::PresetIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::engine::EngineKind;
     use crate::elements::registry::ElementRegistry;
 
     #[test]
