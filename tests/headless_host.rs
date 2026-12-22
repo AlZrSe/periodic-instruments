@@ -125,7 +125,13 @@ impl PluginTestRunner {
         }
 
         // Test 1: Plugin Discovery and Instantiation
-        results.extend(run_suite_with_timeout("Discovery & Instantiation", || self.test_discovery_and_instantiation(), suite_timeout)?);
+        results.extend(
+            run_suite_with_timeout(
+                "Discovery & Instantiation",
+                || self.test_discovery_and_instantiation(),
+                suite_timeout,
+            )?,
+        );
 
         // Test 2: Audio Processing - Block Sizes
         results.extend(
@@ -879,7 +885,8 @@ impl PluginTestRunner {
             let cycle_result = async {
                 self.plugin.set_parameter(1, test_mass)?;
                 self.plugin.set_parameter(2, test_reactivity)?;
-                self.plugin.set_parameter(0, (test_element - 1) as f32 / 93.0)?;
+                self.plugin
+                    .set_parameter(0, (test_element - 1) as f32 / 93.0)?;
 
                 let state = self.plugin.get_state()?;
                 self.plugin.set_parameter(1, 0.5)?;
@@ -1058,7 +1065,8 @@ impl PluginTestRunner {
             let result = async {
                 let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
                 let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-                self.plugin.process(&mut inputs, &mut outputs, &midi_events)?;
+                self.plugin
+                    .process(&mut inputs, &mut outputs, &midi_events)?;
                 Ok::<_, anyhow::Error>(())
             }
             .await;
@@ -1740,10 +1748,7 @@ impl PluginTestRunner {
 
         let mut inputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 0];
         let mut outputs: Vec<Vec<f32>> = vec![vec![0.0; block_size]; 2];
-        let passed = self
-            .plugin
-            .process(&mut inputs, &mut outputs, &[])
-            .is_ok();
+        let passed = self.plugin.process(&mut inputs, &mut outputs, &[]).is_ok();
 
         let _ = self.plugin.set_active(false);
 
